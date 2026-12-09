@@ -345,6 +345,13 @@ func _exit_tree():
 			p.stop()
 			p.stream = null
 
+func asegurar_bgm_desbloqueado():
+	if _bgm_players.size() >= 2 and _tramo_bgm_actual >= 0:
+		var p: AudioStreamPlayer = _bgm_players[_bgm_idx_activo]
+		if p and p.stream and not p.playing:
+			p.volume_db = BGM_VOL_DB
+			p.play()
+
 func _actualizar_musica_fase(fase: int):
 	if _bgm_players.size() < 2:
 		return

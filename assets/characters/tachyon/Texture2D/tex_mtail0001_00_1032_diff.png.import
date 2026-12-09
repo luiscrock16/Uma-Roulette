@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dg3ns5xk5dt2i"
 path.s3tc="res://.godot/imported/tex_mtail0001_00_1032_diff.png-e7e603053756d6a232d513a38432a522.s3tc.ctex"
+path.etc2="res://.godot/imported/tex_mtail0001_00_1032_diff.png-e7e603053756d6a232d513a38432a522.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/tachyon/Texture2D/tex_mtail0001_00_1032_diff.png"
-dest_files=["res://.godot/imported/tex_mtail0001_00_1032_diff.png-e7e603053756d6a232d513a38432a522.s3tc.ctex"]
+dest_files=["res://.godot/imported/tex_mtail0001_00_1032_diff.png-e7e603053756d6a232d513a38432a522.s3tc.ctex", "res://.godot/imported/tex_mtail0001_00_1032_diff.png-e7e603053756d6a232d513a38432a522.etc2.ctex"]
 
 [params]
 

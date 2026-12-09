@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://0kbqfm4wictt"
 path.s3tc="res://.godot/imported/muelle_aguas_turbias_Tex_TablonMuelle.png-d44ff4bf70827f3a0fa06964411b7d3d.s3tc.ctex"
+path.etc2="res://.godot/imported/muelle_aguas_turbias_Tex_TablonMuelle.png-d44ff4bf70827f3a0fa06964411b7d3d.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/muelle_aguas_turbias_Tex_TablonMuelle.png"
-dest_files=["res://.godot/imported/muelle_aguas_turbias_Tex_TablonMuelle.png-d44ff4bf70827f3a0fa06964411b7d3d.s3tc.ctex"]
+dest_files=["res://.godot/imported/muelle_aguas_turbias_Tex_TablonMuelle.png-d44ff4bf70827f3a0fa06964411b7d3d.s3tc.ctex", "res://.godot/imported/muelle_aguas_turbias_Tex_TablonMuelle.png-d44ff4bf70827f3a0fa06964411b7d3d.etc2.ctex"]
 
 [params]
 

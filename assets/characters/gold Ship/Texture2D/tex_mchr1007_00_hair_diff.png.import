@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bo47q7l6walmr"
 path.s3tc="res://.godot/imported/tex_mchr1007_00_hair_diff.png-168133f40f9b857115917082d300cfcb.s3tc.ctex"
+path.etc2="res://.godot/imported/tex_mchr1007_00_hair_diff.png-168133f40f9b857115917082d300cfcb.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/gold Ship/Texture2D/tex_mchr1007_00_hair_diff.png"
-dest_files=["res://.godot/imported/tex_mchr1007_00_hair_diff.png-168133f40f9b857115917082d300cfcb.s3tc.ctex"]
+dest_files=["res://.godot/imported/tex_mchr1007_00_hair_diff.png-168133f40f9b857115917082d300cfcb.s3tc.ctex", "res://.godot/imported/tex_mchr1007_00_hair_diff.png-168133f40f9b857115917082d300cfcb.etc2.ctex"]
 
 [params]
 

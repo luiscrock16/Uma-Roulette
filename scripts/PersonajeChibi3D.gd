@@ -16,6 +16,7 @@ var _mat_boca: ShaderMaterial = null
 var _mat_ceja_l: ShaderMaterial = null
 var _mat_ceja_r: ShaderMaterial = null
 var _mat_outline_compartido: ShaderMaterial = null
+static var _cache_mat_body: Dictionary = {}
 
 var id_jugador: int = 1
 var nombre_jugador: String = "Entrenador"
@@ -216,33 +217,35 @@ func _normalizar_y_estilizar_pmx(raiz_pmx: Node3D):
 			else:
 				aabb_total = aabb_total.merge(local_aabb)
 
+		if OS.has_feature("web"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var surf_count = mi.mesh.get_surface_count() if mi.mesh else 0
 		for s in range(surf_count):
 			var surf_nom: String = str(mi.mesh.surface_get_name(s)).to_lower()
 			var mat_orig = mi.get_active_material(s)
-			var mat_toon := StandardMaterial3D.new()
-			mat_toon.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-			mat_toon.specular_mode = BaseMaterial3D.SPECULAR_TOON
-			mat_toon.cull_mode = BaseMaterial3D.CULL_DISABLED
-			mat_toon.roughness = 1.0
-			mat_toon.metallic = 0.0
-			mat_toon.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-
-			if mat_orig is BaseMaterial3D:
-				if mat_orig.albedo_texture != null:
-					mat_toon.albedo_texture = mat_orig.albedo_texture
-				mat_toon.albedo_color = mat_orig.albedo_color
+			var tex_orig: Texture2D = mat_orig.albedo_texture if (mat_orig is BaseMaterial3D) else null
+			var col_orig: Color = mat_orig.albedo_color if (mat_orig is BaseMaterial3D) else Color.WHITE
 
 			if "cheek" in surf_nom:
+				var mat_toon := StandardMaterial3D.new()
+				mat_toon.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+				mat_toon.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				mat_toon.cull_mode = BaseMaterial3D.CULL_DISABLED
+				mat_toon.roughness = 1.0
+				mat_toon.metallic = 0.0
+				mat_toon.albedo_texture = tex_orig
+				mat_toon.albedo_color = col_orig
 				mat_toon.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				mat_toon.blend_mode = BaseMaterial3D.BLEND_MODE_MUL
-				# Al usar BLEND_MODE_MUL sobre el rostro ya iluminado, debe mantenerse UNSHADED para no oscurecerse doble
 				mat_toon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				mi.set_surface_override_material(s, mat_toon)
+				if mi.mesh and mi.mesh.surface_get_material(s) == null:
+					mi.mesh.surface_set_material(s, mat_toon)
 			elif "eye" in surf_nom or "mayu" in surf_nom or "mouth" in surf_nom:
 				var mat_exp := ShaderMaterial.new()
 				mat_exp.shader = SHADER_EXPRESION
-				mat_exp.set_shader_parameter("albedo_tex", mat_toon.albedo_texture)
-				mat_exp.set_shader_parameter("albedo_color", mat_toon.albedo_color)
+				mat_exp.set_shader_parameter("albedo_tex", tex_orig)
+				mat_exp.set_shader_parameter("albedo_color", col_orig)
 				mat_exp.set_shader_parameter("uv_offset", Vector2.ZERO)
 				if "mayu" in surf_nom:
 					mat_exp.set_shader_parameter("cell_size", Vector2(0.25, 0.25))
@@ -261,33 +264,30 @@ func _normalizar_y_estilizar_pmx(raiz_pmx: Node3D):
 				mi.set_surface_override_material(s, mat_exp)
 				if mi.mesh and mi.mesh.surface_get_material(s) == null:
 					mi.mesh.surface_set_material(s, mat_exp)
-				continue
 			elif "face" in surf_nom:
 				var mat_face := ShaderMaterial.new()
 				mat_face.shader = SHADER_FACE
-				mat_face.set_shader_parameter("albedo_tex", mat_toon.albedo_texture)
-				mat_face.set_shader_parameter("albedo_color", mat_toon.albedo_color)
+				mat_face.set_shader_parameter("albedo_tex", tex_orig)
+				mat_face.set_shader_parameter("albedo_color", col_orig)
 				mi.set_surface_override_material(s, mat_face)
 				if mi.mesh and mi.mesh.surface_get_material(s) == null:
 					mi.mesh.surface_set_material(s, mat_face)
-				continue
 			else:
-				var mat_body := ShaderMaterial.new()
-				mat_body.shader = SHADER_BODY
-				mat_body.set_shader_parameter("has_texture", mat_toon.albedo_texture != null)
-				if mat_toon.albedo_texture != null:
-					mat_body.set_shader_parameter("albedo_tex", mat_toon.albedo_texture)
-				mat_body.set_shader_parameter("albedo_color", mat_toon.albedo_color)
-				mat_body.set_shader_parameter("alpha_scissor", 0.35 if mat_toon.albedo_texture != null else 0.0)
-				mat_body.next_pass = _mat_outline_compartido
+				var cache_key := "%s_%s" % [str(tex_orig.get_rid().get_id() if tex_orig else 0), col_orig.to_html(true)]
+				var mat_body: ShaderMaterial = _cache_mat_body.get(cache_key)
+				if not mat_body:
+					mat_body = ShaderMaterial.new()
+					mat_body.shader = SHADER_BODY
+					mat_body.set_shader_parameter("has_texture", tex_orig != null)
+					if tex_orig != null:
+						mat_body.set_shader_parameter("albedo_tex", tex_orig)
+					mat_body.set_shader_parameter("albedo_color", col_orig)
+					mat_body.set_shader_parameter("alpha_scissor", 0.35 if tex_orig != null else 0.0)
+					mat_body.next_pass = _mat_outline_compartido
+					_cache_mat_body[cache_key] = mat_body
 				mi.set_surface_override_material(s, mat_body)
 				if mi.mesh and mi.mesh.surface_get_material(s) == null:
 					mi.mesh.surface_set_material(s, mat_body)
-				continue
-
-			mi.set_surface_override_material(s, mat_toon)
-			if mi.mesh and mi.mesh.surface_get_material(s) == null:
-				mi.mesh.surface_set_material(s, mat_toon)
 
 	if aabb_total.size.y > 0.001:
 		var factor = ALTURA_CHIBI_OBJETIVO / aabb_total.size.y

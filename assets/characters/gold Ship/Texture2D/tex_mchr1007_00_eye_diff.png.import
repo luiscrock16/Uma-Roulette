@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://wo77hgb4lvty"
 path.s3tc="res://.godot/imported/tex_mchr1007_00_eye_diff.png-a25cfac87b4613c634f53e30298a34f5.s3tc.ctex"
+path.etc2="res://.godot/imported/tex_mchr1007_00_eye_diff.png-a25cfac87b4613c634f53e30298a34f5.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/gold Ship/Texture2D/tex_mchr1007_00_eye_diff.png"
-dest_files=["res://.godot/imported/tex_mchr1007_00_eye_diff.png-a25cfac87b4613c634f53e30298a34f5.s3tc.ctex"]
+dest_files=["res://.godot/imported/tex_mchr1007_00_eye_diff.png-a25cfac87b4613c634f53e30298a34f5.s3tc.ctex", "res://.godot/imported/tex_mchr1007_00_eye_diff.png-a25cfac87b4613c634f53e30298a34f5.etc2.ctex"]
 
 [params]
 

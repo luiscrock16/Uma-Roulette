@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://6ypuvk0dxqu4"
 path.s3tc="res://.godot/imported/tex_mchr1032_00_eye_diff.png-9d0e07736ebab4578f477b418d4e5d86.s3tc.ctex"
+path.etc2="res://.godot/imported/tex_mchr1032_00_eye_diff.png-9d0e07736ebab4578f477b418d4e5d86.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/tachyon/Texture2D/tex_mchr1032_00_eye_diff.png"
-dest_files=["res://.godot/imported/tex_mchr1032_00_eye_diff.png-9d0e07736ebab4578f477b418d4e5d86.s3tc.ctex"]
+dest_files=["res://.godot/imported/tex_mchr1032_00_eye_diff.png-9d0e07736ebab4578f477b418d4e5d86.s3tc.ctex", "res://.godot/imported/tex_mchr1032_00_eye_diff.png-9d0e07736ebab4578f477b418d4e5d86.etc2.ctex"]
 
 [params]
 

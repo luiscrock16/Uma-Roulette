@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqmxef8320lt0"
 path.s3tc="res://.godot/imported/tex_mtail0001_00_1007_diff.png-25c21e1039da83e716bf3f454ecaf5c6.s3tc.ctex"
+path.etc2="res://.godot/imported/tex_mtail0001_00_1007_diff.png-25c21e1039da83e716bf3f454ecaf5c6.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/gold Ship/Texture2D/tex_mtail0001_00_1007_diff.png"
-dest_files=["res://.godot/imported/tex_mtail0001_00_1007_diff.png-25c21e1039da83e716bf3f454ecaf5c6.s3tc.ctex"]
+dest_files=["res://.godot/imported/tex_mtail0001_00_1007_diff.png-25c21e1039da83e716bf3f454ecaf5c6.s3tc.ctex", "res://.godot/imported/tex_mtail0001_00_1007_diff.png-25c21e1039da83e716bf3f454ecaf5c6.etc2.ctex"]
 
 [params]
 

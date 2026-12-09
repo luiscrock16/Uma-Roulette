@@ -1,0 +1,127 @@
+[gd_scene format=3 uid="uid://itr0hua6o8su"]
+
+[ext_resource type="Script" path="res://scripts/PruebaPersonaje3D.gd" id="1_script"]
+[ext_resource type="PackedScene" uid="uid://chibi3d00001" path="res://escenas/personaje_chibi_3d.tscn" id="2_chibi"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_viewer"]
+sky_top_color = Color(0.4, 0.62, 0.9, 1)
+sky_horizon_color = Color(0.75, 0.84, 0.94, 1)
+ground_bottom_color = Color(0.36, 0.34, 0.33, 1)
+ground_horizon_color = Color(0.42, 0.4, 0.39, 1)
+
+[sub_resource type="Sky" id="Sky_viewer"]
+sky_material = SubResource("ProceduralSkyMaterial_viewer")
+
+[sub_resource type="Environment" id="Environment_viewer"]
+background_mode = 2
+sky = SubResource("Sky_viewer")
+ambient_light_source = 3
+ambient_light_color = Color(0.95, 0.96, 1, 1)
+ambient_light_energy = 0.72
+
+[node name="PruebaPersonaje3D" type="Node3D" unique_id=950578194]
+script = ExtResource("1_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1260034133]
+environment = SubResource("Environment_viewer")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=2064525370]
+transform = Transform3D(0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, -0.433013, 0.75, 2, 4, 3)
+light_energy = 0.75
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=119662963]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 2.05)
+fov = 45.0
+
+[node name="PersonajeChibi3D" parent="." unique_id=992912982 instance=ExtResource("2_chibi")]
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=441340883]
+
+[node name="PanelControles" type="PanelContainer" parent="HUD" unique_id=228657865]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 290.0
+offset_bottom = 340.0
+
+[node name="Margin" type="MarginContainer" parent="HUD/PanelControles" unique_id=428791553]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="HUD/PanelControles/Margin" unique_id=939227097]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LblTitulo" type="Label" parent="HUD/PanelControles/Margin/VBox" unique_id=614726163]
+layout_mode = 2
+text = "VISOR CHIBI UMA-VIEWER"
+horizontal_alignment = 1
+
+[node name="LblPers" type="Label" parent="HUD/PanelControles/Margin/VBox" unique_id=640594716]
+layout_mode = 2
+text = "Personaje:"
+
+[node name="OptPersonaje" type="OptionButton" parent="HUD/PanelControles/Margin/VBox" unique_id=567718296]
+layout_mode = 2
+
+[node name="LblExp" type="Label" parent="HUD/PanelControles/Margin/VBox" unique_id=1949449838]
+layout_mode = 2
+text = "Expresion Facial (Atlas UV):"
+
+[node name="OptExpresion" type="OptionButton" parent="HUD/PanelControles/Margin/VBox" unique_id=1289510341]
+layout_mode = 2
+
+[node name="LblAnim" type="Label" parent="HUD/PanelControles/Margin/VBox" unique_id=1461537550]
+layout_mode = 2
+text = "Animacion (Esqueleto):"
+
+[node name="OptAnimacion" type="OptionButton" parent="HUD/PanelControles/Margin/VBox" unique_id=661142200]
+layout_mode = 2
+
+[node name="HBoxVistas" type="HBoxContainer" parent="HUD/PanelControles/Margin/VBox" unique_id=736153549]
+layout_mode = 2
+alignment = 1
+
+[node name="BtnFrente" type="Button" parent="HUD/PanelControles/Margin/VBox/HBoxVistas" unique_id=806805402]
+layout_mode = 2
+text = "Frente"
+
+[node name="BtnEspalda" type="Button" parent="HUD/PanelControles/Margin/VBox/HBoxVistas" unique_id=2049981045]
+layout_mode = 2
+text = "Espalda"
+
+[node name="BtnLado" type="Button" parent="HUD/PanelControles/Margin/VBox/HBoxVistas" unique_id=1540569654]
+layout_mode = 2
+text = "Lado"
+
+[node name="LblLuzDir" type="Label" parent="HUD/PanelControles/Margin/VBox" unique_id=223401836]
+layout_mode = 2
+text = "Luz Direccional:"
+
+[node name="SliderLuzDir" type="HSlider" parent="HUD/PanelControles/Margin/VBox" unique_id=781539631]
+layout_mode = 2
+max_value = 2.0
+step = 0.05
+value = 0.75
+
+[node name="LblLuzAmb" type="Label" parent="HUD/PanelControles/Margin/VBox" unique_id=2116815003]
+layout_mode = 2
+text = "Luz Ambiental:"
+
+[node name="SliderLuzAmb" type="HSlider" parent="HUD/PanelControles/Margin/VBox" unique_id=1876462893]
+layout_mode = 2
+max_value = 2.0
+step = 0.05
+value = 0.7
+
+[node name="LblOutline" type="Label" parent="HUD/PanelControles/Margin/VBox" unique_id=1776588267]
+layout_mode = 2
+text = "Grosor Contorno (Outline):"
+
+[node name="SliderOutline" type="HSlider" parent="HUD/PanelControles/Margin/VBox" unique_id=1639170556]
+layout_mode = 2
+max_value = 0.02
+step = 0.0005
+value = 0.0065

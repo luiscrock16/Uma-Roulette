@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dd77bay11pqly"
 path.s3tc="res://.godot/imported/muelle_aguas_turbias_Tex_VelaBarco.png-aa85644c16001fa340355dea103fa648.s3tc.ctex"
+path.etc2="res://.godot/imported/muelle_aguas_turbias_Tex_VelaBarco.png-aa85644c16001fa340355dea103fa648.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/muelle_aguas_turbias_Tex_VelaBarco.png"
-dest_files=["res://.godot/imported/muelle_aguas_turbias_Tex_VelaBarco.png-aa85644c16001fa340355dea103fa648.s3tc.ctex"]
+dest_files=["res://.godot/imported/muelle_aguas_turbias_Tex_VelaBarco.png-aa85644c16001fa340355dea103fa648.s3tc.ctex", "res://.godot/imported/muelle_aguas_turbias_Tex_VelaBarco.png-aa85644c16001fa340355dea103fa648.etc2.ctex"]
 
 [params]
 

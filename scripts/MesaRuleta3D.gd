@@ -56,11 +56,29 @@ const SFX_CATALOGO := {
 	"ARPON": "res://assets/sfx/arpon_marcar.wav",
 }
 
+var _cache_sfx: Dictionary = {}
+var _mesh_part_disparo: SphereMesh = null
+var _mat_part_cargada: StandardMaterial3D = null
+var _mat_part_amarilla: StandardMaterial3D = null
+var _mesh_part_humo: SphereMesh = null
+var _mat_part_humo: StandardMaterial3D = null
+var _luz_disparo_reusable: OmniLight3D = null
+
+func _precargar_sfx():
+	for k in SFX_CATALOGO.keys():
+		var ruta: String = SFX_CATALOGO[k]
+		if ResourceLoader.exists(ruta):
+			_cache_sfx[k] = load(ruta) as AudioStream
+
 func _reproducir_sfx(clave: String, pitch_min: float = 0.94, pitch_max: float = 1.06, vol_db: float = 0.0):
-	var ruta: String = SFX_CATALOGO.get(clave, "")
-	if ruta == "" or not ResourceLoader.exists(ruta):
-		return
-	var stream := load(ruta) as AudioStream
+	var stream: AudioStream = _cache_sfx.get(clave)
+	if not stream:
+		var ruta: String = SFX_CATALOGO.get(clave, "")
+		if ruta == "" or not ResourceLoader.exists(ruta):
+			return
+		stream = load(ruta) as AudioStream
+		if stream:
+			_cache_sfx[clave] = stream
 	if not stream:
 		return
 	var asp := AudioStreamPlayer.new()
@@ -163,20 +181,78 @@ func _ready():
 	_lbl_timer_turno.visible = false
 	$HUD.add_child(_lbl_timer_turno)
 
+	_inicializar_secuencia_carga()
+
+func _inicializar_secuencia_carga():
+	esperando_animacion = true
+	cortina_despertar.visible = true
+	cortina_despertar.color = Color(0.03, 0.04, 0.06, 1.0)
+	lbl_turno_top.text = "CARGANDO PARTIDA..."
+	lbl_sub_top.text = "PREPARANDO ESCENARIO"
+	await get_tree().process_frame
+
+	_precargar_sfx()
 	_cargar_escenario_actual()
+	await get_tree().process_frame
+
+	lbl_sub_top.text = "CARGANDO PARTICIPANTES"
 	_cargar_participantes()
 	_construir_arma_festiva()
-	_colocar_participantes_en_mesa()
+	await _colocar_participantes_en_mesa()
+	await get_tree().process_frame
+
+	lbl_sub_top.text = "PREPARANDO MESA Y EFECTOS"
 	_construir_tapete_y_slots()
 	_configurar_camara_primera_persona()
 	_actualizar_marcador_vidas_3d()
+	await _precalentar_particulas_y_shaders()
 	_limpiar_texto_inferior()
 
 	if Network.despertar_desde_secuestro:
 		Network.despertar_desde_secuestro = false
-		call_deferred("_iniciar_con_despertar")
-	elif Network.es_autoridad_lobby():
-		call_deferred("_iniciar_nueva_ronda_host")
+		await _secuencia_despertar_spica()
+	else:
+		cortina_despertar.visible = false
+		esperando_animacion = false
+
+	if Network.es_autoridad_lobby():
+		_iniciar_nueva_ronda_host()
+
+func _precalentar_particulas_y_shaders():
+	_mesh_part_disparo = SphereMesh.new()
+	_mesh_part_disparo.radius = 0.08
+	_mesh_part_disparo.height = 0.16
+	_mat_part_cargada = StandardMaterial3D.new()
+	_mat_part_cargada.albedo_color = Color(0.92, 0.22, 0.25)
+	_mat_part_amarilla = StandardMaterial3D.new()
+	_mat_part_amarilla.albedo_color = Color(1.0, 0.85, 0.25)
+
+	_mesh_part_humo = SphereMesh.new()
+	_mesh_part_humo.radius = 0.055
+	_mesh_part_humo.height = 0.11
+	_mat_part_humo = StandardMaterial3D.new()
+	_mat_part_humo.albedo_color = Color(0.84, 0.84, 0.86, 0.45)
+	_mat_part_humo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mesh_part_humo.material = _mat_part_humo
+
+	for m_pre in [_mat_part_cargada, _mat_part_humo]:
+		var p_pre := CPUParticles3D.new()
+		p_pre.position = Vector3(0, -40, 0)
+		p_pre.amount = 2
+		p_pre.lifetime = 0.08
+		p_pre.one_shot = true
+		var sm := _mesh_part_disparo.duplicate() as SphereMesh
+		sm.material = m_pre
+		p_pre.mesh = sm
+		contenedor_particulas.add_child(p_pre)
+		p_pre.emitting = true
+		get_tree().create_timer(0.25).timeout.connect(p_pre.queue_free)
+	_luz_disparo_reusable = OmniLight3D.new()
+	_luz_disparo_reusable.light_color = Color(1.0, 0.88, 0.55)
+	_luz_disparo_reusable.light_energy = 0.0
+	_luz_disparo_reusable.omni_range = 10.5
+	contenedor_particulas.add_child(_luz_disparo_reusable)
+	await get_tree().process_frame
 
 func _iniciar_con_despertar():
 	await _secuencia_despertar_spica()
@@ -314,6 +390,8 @@ func _colocar_participantes_en_mesa():
 		var pos := Vector3(cos(ang) * dist_asiento, 0.80, sin(ang) * dist_asiento)
 		var rot_y := atan2(-pos.x, -pos.z)
 		posiciones_asientos[pid] = {"pos": pos, "rot_y": rot_y}
+		if pid == mi_id_asiento:
+			continue
 
 		var av = ESCENA_CHIBI.instantiate()
 		av.name = "Chibi_%d" % pid
@@ -325,22 +403,20 @@ func _colocar_participantes_en_mesa():
 		av.establecer_sentado(true)
 		if av.label_nombre:
 			av.label_nombre.visible = false
-		if pid == mi_id_asiento:
-			av.visible = false
-		else:
-			var lbl_nom := Label3D.new()
-			lbl_nom.name = "NombreObjetivo"
-			lbl_nom.text = info["nombre"]
-			lbl_nom.position = Vector3(0, 0.72, 0)
-			lbl_nom.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			lbl_nom.no_depth_test = true
-			lbl_nom.font_size = 34
-			lbl_nom.outline_size = 8
-			lbl_nom.modulate = Color(1.0, 0.96, 0.78)
-			lbl_nom.visible = false
-			av.add_child(lbl_nom)
-			labels_objetivo_avatar[pid] = lbl_nom
+		var lbl_nom := Label3D.new()
+		lbl_nom.name = "NombreObjetivo"
+		lbl_nom.text = info["nombre"]
+		lbl_nom.position = Vector3(0, 0.72, 0)
+		lbl_nom.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl_nom.no_depth_test = true
+		lbl_nom.font_size = 34
+		lbl_nom.outline_size = 8
+		lbl_nom.modulate = Color(1.0, 0.96, 0.78)
+		lbl_nom.visible = false
+		av.add_child(lbl_nom)
+		labels_objetivo_avatar[pid] = lbl_nom
 		avatares[pid] = av
+		await get_tree().process_frame
 
 	_actualizar_etiquetas_3d()
 
@@ -522,6 +598,9 @@ func _input(event: InputEvent):
 		_aplicar_rotacion_camara()
 
 func _unhandled_input(event: InputEvent):
+	if habitacion_spica and habitacion_spica.has_method("asegurar_bgm_desbloqueado"):
+		if (event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed):
+			habitacion_spica.asegurar_bgm_desbloqueado()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if _rueda_gestos and _rueda_gestos.visible:
 			_rueda_gestos.cerrar()
@@ -2124,14 +2203,7 @@ func _lanzar_humo_vacio():
 	part.initial_velocity_min = 0.5
 	part.initial_velocity_max = 1.2
 	part.gravity = Vector3(0, 0.75, 0)
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.055
-	mesh.height = 0.11
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.84, 0.84, 0.86, 0.45)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mesh.material = mat
-	part.mesh = mesh
+	part.mesh = _mesh_part_humo
 	contenedor_particulas.add_child(part)
 	part.emitting = true
 	get_tree().create_timer(1.1).timeout.connect(part.queue_free)
@@ -2211,32 +2283,20 @@ func _lanzar_particulas_disparo(carga: String, pid_objetivo: int):
 		var dir = (posiciones_asientos[pid_objetivo]["pos"] + Vector3(0, 0.85, 0) - boca_arma.global_position).normalized()
 		part.direction = dir
 
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.08
-	mesh.height = 0.16
-	var mat := StandardMaterial3D.new()
-	if carga == "CARGADA":
-		mat.albedo_color = Color(0.92, 0.22, 0.25)
-	else:
-		mat.albedo_color = Color(1.0, 0.85, 0.25)
-	mesh.material = mat
+	var mesh := _mesh_part_disparo.duplicate() as SphereMesh
+	mesh.material = _mat_part_cargada if carga == "CARGADA" else _mat_part_amarilla
 	part.mesh = mesh
 
 	contenedor_particulas.add_child(part)
 	part.emitting = true
 	get_tree().create_timer(1.2).timeout.connect(part.queue_free)
 
-	# Destello real que ilumina brevemente toda la habitación oscura al disparar una bala cargada
-	if carga == "CARGADA":
-		var luz_disp := OmniLight3D.new()
-		luz_disp.position = boca_arma.global_position
-		luz_disp.light_color = Color(1.0, 0.88, 0.55)
-		luz_disp.light_energy = 7.5
-		luz_disp.omni_range = 10.5
-		contenedor_particulas.add_child(luz_disp)
+	# Destello real reutilizable para no recompilar shaders de luz en WebGL2 al disparar
+	if carga == "CARGADA" and _luz_disparo_reusable and is_instance_valid(_luz_disparo_reusable):
+		_luz_disparo_reusable.position = boca_arma.global_position
+		_luz_disparo_reusable.light_energy = 7.5
 		var tw_luz := create_tween()
-		tw_luz.tween_property(luz_disp, "light_energy", 0.0, 0.28).set_trans(Tween.TRANS_QUAD)
-		tw_luz.finished.connect(luz_disp.queue_free)
+		tw_luz.tween_property(_luz_disparo_reusable, "light_energy", 0.0, 0.28).set_trans(Tween.TRANS_QUAD)
 
 func _ejecutar_turno_bot(pid_bot: int):
 	await get_tree().create_timer(1.1).timeout

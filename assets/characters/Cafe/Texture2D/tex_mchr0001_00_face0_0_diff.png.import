@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1je8uf6rut7r"
 path.s3tc="res://.godot/imported/tex_mchr0001_00_face0_0_diff.png-901db63f0038ac7ada244dd5ac699537.s3tc.ctex"
+path.etc2="res://.godot/imported/tex_mchr0001_00_face0_0_diff.png-901db63f0038ac7ada244dd5ac699537.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/Cafe/Texture2D/tex_mchr0001_00_face0_0_diff.png"
-dest_files=["res://.godot/imported/tex_mchr0001_00_face0_0_diff.png-901db63f0038ac7ada244dd5ac699537.s3tc.ctex"]
+dest_files=["res://.godot/imported/tex_mchr0001_00_face0_0_diff.png-901db63f0038ac7ada244dd5ac699537.s3tc.ctex", "res://.godot/imported/tex_mchr0001_00_face0_0_diff.png-901db63f0038ac7ada244dd5ac699537.etc2.ctex"]
 
 [params]
 

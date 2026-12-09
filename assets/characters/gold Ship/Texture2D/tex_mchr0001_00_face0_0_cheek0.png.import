@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://7f4hhc384axu"
 path.s3tc="res://.godot/imported/tex_mchr0001_00_face0_0_cheek0.png-f566c3bbd942f54810989e52fcbcbbee.s3tc.ctex"
+path.etc2="res://.godot/imported/tex_mchr0001_00_face0_0_cheek0.png-f566c3bbd942f54810989e52fcbcbbee.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/gold Ship/Texture2D/tex_mchr0001_00_face0_0_cheek0.png"
-dest_files=["res://.godot/imported/tex_mchr0001_00_face0_0_cheek0.png-f566c3bbd942f54810989e52fcbcbbee.s3tc.ctex"]
+dest_files=["res://.godot/imported/tex_mchr0001_00_face0_0_cheek0.png-f566c3bbd942f54810989e52fcbcbbee.s3tc.ctex", "res://.godot/imported/tex_mchr0001_00_face0_0_cheek0.png-f566c3bbd942f54810989e52fcbcbbee.etc2.ctex"]
 
 [params]
 
