@@ -80,13 +80,13 @@ func _obtener_centro() -> Vector2:
 func _gui_input(event: InputEvent):
 	if not visible:
 		return
-	if event is InputEventMouseMotion:
+	if event is InputEventMouseMotion or event is InputEventScreenDrag:
 		var res := _sector_en_pos(event.position)
 		if res["tipo"] != _hover_tipo or res["idx"] != _hover_idx:
 			_hover_tipo = res["tipo"]
 			_hover_idx = res["idx"]
 			queue_redraw()
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	elif (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
 		var res := _sector_en_pos(event.position)
 		if res["tipo"] == "GESTO":
 			var id_g: String = GESTOS[res["idx"]]["id"]

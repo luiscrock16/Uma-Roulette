@@ -157,6 +157,9 @@ var _tiempo_turno_restante: float = -1.0
 var _turno_timeout_disparado: bool = false
 var _lbl_timer_turno: Label = null
 var _lbl_telefono_aviso: Label = null
+var _btn_gestos_hud: Button = null
+var _btn_pausa_hud: Button = null
+var _es_tactil: bool = false
 
 const OBJETOS_CON_OBJETIVO := ["SALTAR", "ARPON"]
 
@@ -206,7 +209,45 @@ func _ready():
 	_lbl_telefono_aviso.visible = false
 	$HUD.add_child(_lbl_telefono_aviso)
 
+	_es_tactil = DisplayServer.is_touchscreen_available() or OS.has_feature("android") or OS.has_feature("ios")
+	_crear_botones_tactiles_hud()
+
 	_inicializar_secuencia_carga()
+
+func _crear_botones_tactiles_hud():
+	var hbox_top_der := HBoxContainer.new()
+	hbox_top_der.name = "HBoxControlesRapidos"
+	hbox_top_der.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	hbox_top_der.anchor_left = 1.0
+	hbox_top_der.anchor_right = 1.0
+	hbox_top_der.anchor_top = 0.0
+	hbox_top_der.anchor_bottom = 0.0
+	hbox_top_der.offset_left = -210.0
+	hbox_top_der.offset_right = -14.0
+	hbox_top_der.offset_top = 14.0
+	hbox_top_der.offset_bottom = 54.0
+	hbox_top_der.add_theme_constant_override("separation", 8)
+	$HUD.add_child(hbox_top_der)
+
+	_btn_gestos_hud = Button.new()
+	_btn_gestos_hud.text = "GESTOS"
+	_btn_gestos_hud.custom_minimum_size = Vector2(92, 38)
+	_btn_gestos_hud.pressed.connect(func():
+		if not partida_terminada and not modo_espectador and _rueda_gestos:
+			_rueda_gestos.alternar()
+	)
+	hbox_top_der.add_child(_btn_gestos_hud)
+
+	_btn_pausa_hud = Button.new()
+	_btn_pausa_hud.text = "AUDIO"
+	_btn_pausa_hud.custom_minimum_size = Vector2(92, 38)
+	_btn_pausa_hud.pressed.connect(func():
+		if _rueda_gestos and _rueda_gestos.visible:
+			_rueda_gestos.cerrar()
+		if _menu_pausa:
+			_menu_pausa.alternar()
+	)
+	hbox_top_der.add_child(_btn_pausa_hud)
 
 func _crear_pantalla_carga():
 	_capa_carga = CanvasLayer.new()
@@ -700,7 +741,7 @@ func _process(delta: float):
 		var limite_yaw := 1.15 if modo_juego == "4P" else 0.72
 		var vp := get_viewport()
 		var vp_size := vp.get_visible_rect().size
-		if vp_size.x > 1.0 and not (vp.gui_get_hovered_control() is BaseButton) and not (_menu_pausa and _menu_pausa.visible) and not (_rueda_gestos and _rueda_gestos.visible):
+		if not _es_tactil and vp_size.x > 1.0 and not (vp.gui_get_hovered_control() is BaseButton) and not (_menu_pausa and _menu_pausa.visible) and not (_rueda_gestos and _rueda_gestos.visible):
 			var mpos := vp.get_mouse_position()
 			var nx := clampf((mpos.x / vp_size.x) * 2.0 - 1.0, -1.0, 1.0)
 			var target_yaw := -nx * limite_yaw
@@ -740,7 +781,11 @@ func _process(delta: float):
 
 func _input(event: InputEvent):
 	if partida_terminada or camara_bloqueada_disparo: return
-	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+	if _menu_pausa and _menu_pausa.visible: return
+	if _rueda_gestos and _rueda_gestos.visible: return
+	if (event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) or event is InputEventScreenDrag:
+		if event is InputEventScreenDrag:
+			_es_tactil = true
 		var limite_yaw := 1.15 if modo_juego == "4P" else 0.72
 		yaw_offset = clampf(yaw_offset - event.relative.x * 0.0045, -limite_yaw, limite_yaw)
 		_aplicar_rotacion_camara()
