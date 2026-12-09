@@ -156,6 +156,7 @@ const TIEMPO_LIMITE_TURNO: float = 20.0
 var _tiempo_turno_restante: float = -1.0
 var _turno_timeout_disparado: bool = false
 var _lbl_timer_turno: Label = null
+var _lbl_telefono_aviso: Label = null
 
 const OBJETOS_CON_OBJETIVO := ["SALTAR", "ARPON"]
 
@@ -189,6 +190,21 @@ func _ready():
 	_lbl_timer_turno.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_lbl_timer_turno.visible = false
 	$HUD.add_child(_lbl_timer_turno)
+
+	_lbl_telefono_aviso = Label.new()
+	_lbl_telefono_aviso.name = "LblTelefonoAviso"
+	_lbl_telefono_aviso.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	_lbl_telefono_aviso.anchor_top = 0.62
+	_lbl_telefono_aviso.anchor_bottom = 0.62
+	_lbl_telefono_aviso.offset_top = -30.0
+	_lbl_telefono_aviso.offset_bottom = 30.0
+	_lbl_telefono_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_telefono_aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_telefono_aviso.add_theme_font_size_override("font_size", 40)
+	_lbl_telefono_aviso.add_theme_constant_override("outline_size", 8)
+	_lbl_telefono_aviso.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	_lbl_telefono_aviso.visible = false
+	$HUD.add_child(_lbl_telefono_aviso)
 
 	_inicializar_secuencia_carga()
 
@@ -1621,10 +1637,9 @@ func rpc_aplicar_objeto(pid: int, tipo_obj: String, idx_slot: int, extra_info: S
 				var partes := extra_info.split("|")
 				var idx_b := int(partes[0]) if partes.size() >= 1 else 0
 				var tipo_b := str(partes[1]) if partes.size() >= 2 else "NO_CARGADA"
-				var ordinales := ["PRIMERA", "SEGUNDA", "TERCERA", "CUARTA", "QUINTA", "SEXTA", "SEPTIMA", "OCTAVA"]
+				var ordinales := ["Primera", "Segunda", "Tercera", "Cuarta", "Quinta", "Sexta", "Séptima", "Octava"]
 				var nom_ord: String = ordinales[clampi(idx_b, 0, ordinales.size() - 1)]
-				var txt_b := "CARGADA" if tipo_b == "CARGADA" else "NO CARGADA"
-				lbl_sub_top.text = "TELEFONO: %s BALA, %s" % [nom_ord, txt_b]
+				_mostrar_aviso_telefono_animado(nom_ord, tipo_b)
 			await _animar_objeto_telefono(pid)
 		"INVERSOR":
 			_reproducir_sfx("INVERSOR", 0.95, 1.06, -2.0)
@@ -1799,6 +1814,38 @@ func _animar_objeto_zanahoria(pid: int):
 		plato.queue_free()
 	if is_instance_valid(part):
 		part.queue_free()
+
+func _mostrar_aviso_telefono_animado(nom_ord: String, tipo_b: String):
+	if not _lbl_telefono_aviso:
+		return
+	_lbl_telefono_aviso.pivot_offset = _lbl_telefono_aviso.size * 0.5
+	_lbl_telefono_aviso.text = "%s bala..." % nom_ord
+	_lbl_telefono_aviso.modulate = Color(0.86, 0.96, 1.0, 0.0)
+	_lbl_telefono_aviso.scale = Vector2(0.88, 0.88)
+	_lbl_telefono_aviso.visible = true
+
+	var tw1 := create_tween().set_parallel(true)
+	tw1.tween_property(_lbl_telefono_aviso, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_SINE)
+	tw1.tween_property(_lbl_telefono_aviso, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await tw1.finished
+
+	await get_tree().create_timer(0.75).timeout
+	if not is_instance_valid(_lbl_telefono_aviso):
+		return
+
+	var es_cargada := (tipo_b == "CARGADA")
+	_lbl_telefono_aviso.text = "¡Cargada!" if es_cargada else "¡Vacía!"
+	_lbl_telefono_aviso.modulate = Color(1.0, 0.26, 0.30, 1.0) if es_cargada else Color(0.64, 0.86, 1.0, 1.0)
+	_lbl_telefono_aviso.scale = Vector2(1.32, 1.32)
+
+	var tw2 := create_tween()
+	tw2.tween_property(_lbl_telefono_aviso, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw2.tween_interval(1.05)
+	tw2.tween_property(_lbl_telefono_aviso, "modulate:a", 0.0, 0.32).set_trans(Tween.TRANS_SINE)
+	await tw2.finished
+	if is_instance_valid(_lbl_telefono_aviso):
+		_lbl_telefono_aviso.visible = false
+		_lbl_telefono_aviso.scale = Vector2.ONE
 
 func _animar_objeto_telefono(pid: int):
 	var av = avatares.get(pid)
