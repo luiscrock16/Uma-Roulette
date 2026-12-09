@@ -1,0 +1,268 @@
+[gd_scene load_steps=13 format=3 uid="uid://mesaruleta3d01"]
+
+[ext_resource type="Script" path="res://scripts/MesaRuleta3D.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://escenas/habitacion_spica.tscn" id="2_spica"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.16, 0.14, 0.22, 1)
+sky_horizon_color = Color(0.28, 0.22, 0.30, 1)
+ground_bottom_color = Color(0.10, 0.08, 0.12, 1)
+ground_horizon_color = Color(0.20, 0.16, 0.22, 1)
+
+[sub_resource type="Sky" id="Sky_env"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_mesa"]
+background_mode = 2
+sky = SubResource("Sky_env")
+ambient_light_source = 2
+ambient_light_color = Color(0.95, 0.94, 0.90, 1)
+ambient_light_energy = 0.85
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_suelo"]
+albedo_color = Color(0.32, 0.22, 0.16, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_suelo"]
+size = Vector3(16, 0.4, 16)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mesa_borde"]
+albedo_color = Color(0.36, 0.21, 0.13, 1)
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="BoxMesh_mesa_borde"]
+size = Vector3(2.55, 0.14, 2.55)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tapete"]
+albedo_color = Color(0.22, 0.44, 0.26, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_tapete"]
+size = Vector3(2.30, 0.04, 2.30)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_marcador"]
+albedo_color = Color(0.24, 0.24, 0.28, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_marcador"]
+size = Vector3(0.68, 0.34, 0.14)
+
+[node name="MesaRuleta3D" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_mesa")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 6, 4)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="LuzMesa" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.05, 0)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1.65
+omni_range = 10.5
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.939693, 0.34202, 0, -0.34202, 0.939693, 0, 1.56, 1.72)
+fov = 64.0
+
+[node name="HabitacionSpica" parent="." instance=ExtResource("2_spica")]
+
+[node name="MesaCentral" type="Node3D" parent="."]
+
+[node name="BordeMadera" type="MeshInstance3D" parent="MesaCentral"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
+mesh = SubResource("BoxMesh_mesa_borde")
+material_override = SubResource("StandardMaterial3D_mesa_borde")
+
+[node name="TapeteVerde" type="MeshInstance3D" parent="MesaCentral"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.96, 0)
+mesh = SubResource("BoxMesh_tapete")
+material_override = SubResource("StandardMaterial3D_tapete")
+
+[node name="MarcadorVidas" type="MeshInstance3D" parent="MesaCentral"]
+transform = Transform3D(0.92388, 0, -0.382683, 0, 1, 0, 0.382683, 0, 0.92388, 0.92, 1.12, -0.45)
+mesh = SubResource("BoxMesh_marcador")
+material_override = SubResource("StandardMaterial3D_marcador")
+
+[node name="LabelVidas3D" type="Label3D" parent="MesaCentral/MarcadorVidas"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0.08)
+text = "VIDAS"
+font_size = 16
+outline_size = 5
+
+[node name="PivoteArma" type="Node3D" parent="MesaCentral"]
+transform = Transform3D(0.927184, 0, 0.374607, 0, 1, 0, -0.374607, 0, 0.927184, 0, 1.06, 0)
+
+[node name="BocaArma" type="Marker3D" parent="MesaCentral/PivoteArma"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0.95)
+
+[node name="ContenedorCargas" type="Node3D" parent="MesaCentral"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+
+[node name="ContenedorObjetosMesa" type="Node3D" parent="MesaCentral"]
+
+[node name="ContenedorTapeteLineas" type="Node3D" parent="MesaCentral"]
+
+[node name="ContenedorJugadores" type="Node3D" parent="."]
+
+[node name="ContenedorParticulas" type="Node3D" parent="."]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="LblTurnoTop" type="Label" parent="HUD"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -320.0
+offset_top = 18.0
+offset_right = 320.0
+offset_bottom = 54.0
+grow_horizontal = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 26
+text = "PREPARANDO MESA..."
+horizontal_alignment = 1
+
+[node name="LblSubTop" type="Label" parent="HUD"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -380.0
+offset_top = 56.0
+offset_right = 380.0
+offset_bottom = 86.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.92, 0.92, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 16
+text = "CARGANDO..."
+horizontal_alignment = 1
+
+[node name="LblObjTitulo" type="Label" parent="HUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -340.0
+offset_top = -126.0
+offset_right = 340.0
+offset_bottom = -94.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+
+[node name="LblObjDesc" type="Label" parent="HUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -380.0
+offset_top = -92.0
+offset_right = 380.0
+offset_bottom = -64.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+
+[node name="HBoxObjetivos" type="HBoxContainer" parent="HUD"]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -360.0
+offset_top = -54.0
+offset_right = 360.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="HBoxConfirmarObjeto" type="HBoxContainer" parent="HUD"]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -54.0
+offset_right = 220.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="BtnUsarObjeto" type="Button" parent="HUD/HBoxConfirmarObjeto"]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "USAR OBJETO"
+
+[node name="BtnCancelarObjeto" type="Button" parent="HUD/HBoxConfirmarObjeto"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "CANCELAR"
+
+[node name="PanelFin" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -210.0
+offset_top = -75.0
+offset_right = 210.0
+offset_bottom = 75.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="HUD/PanelFin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="LblGanador" type="Label" parent="HUD/PanelFin/VBox"]
+layout_mode = 2
+text = "GANADORA"
+horizontal_alignment = 1
+
+[node name="BtnVolverLobby" type="Button" parent="HUD/PanelFin/VBox"]
+layout_mode = 2
+text = "Volver al Lobby"
+
+[node name="CortinaDespertar" type="ColorRect" parent="HUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="FlashDisparo" type="ColorRect" parent="HUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.97, 0.82, 0)

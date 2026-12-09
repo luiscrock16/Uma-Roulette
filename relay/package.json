@@ -1,0 +1,12 @@
+{
+  "name": "uma-roulette-relay",
+  "version": "1.0.0",
+  "description": "WebSocket room-code relay server for Uma-Roulette (Godot 4 MultiplayerPeerExtension)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
