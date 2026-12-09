@@ -63,6 +63,9 @@ var _mat_part_amarilla: StandardMaterial3D = null
 var _mesh_part_humo: SphereMesh = null
 var _mat_part_humo: StandardMaterial3D = null
 var _luz_disparo_reusable: OmniLight3D = null
+var _tablas_vidas_3d: Dictionary = {} # pid -> Array[MeshInstance3D] (pips de vida)
+var _mat_vida_activa: StandardMaterial3D = null
+var _mat_vida_perdida: StandardMaterial3D = null
 var _pool_part_cargada: CPUParticles3D = null
 var _pool_part_amarilla: CPUParticles3D = null
 var _pool_part_humo: CPUParticles3D = null
@@ -277,6 +280,7 @@ func _inicializar_secuencia_carga():
 	_actualizar_progreso_carga(72.0, "Preparando escopeta y mesa...")
 	_construir_arma_festiva()
 	_construir_tapete_y_slots()
+	_construir_tablas_vidas_por_jugador()
 	_configurar_camara_primera_persona()
 	_actualizar_marcador_vidas_3d()
 	await get_tree().process_frame
@@ -1115,20 +1119,87 @@ func _actualizar_etiquetas_3d():
 		var st = estado_jugadores.get(pid, {})
 		var vidas = int(st.get("vidas", 0))
 		if av and is_instance_valid(av):
-			av.establecer_texto_extra("[FUERA]" if vidas <= 0 else "♥".repeat(vidas))
+			av.establecer_texto_extra("[FUERA]" if vidas <= 0 else "")
 		if escenario_actual == "AGUAS_TURBIAS" and habitacion_spica and habitacion_spica.has_method("actualizar_marca_jugador"):
 			var pos_a: Vector3 = posiciones_asientos.get(pid, {}).get("pos", Vector3.ZERO)
 			habitacion_spica.actualizar_marca_jugador(pid, pos_a, vidas > 0 and vidas <= 3, vidas <= 2)
 
-func _actualizar_marcador_vidas_3d():
-	if not marcador_vidas_3d: return
-	var lineas: Array[String] = []
+func _construir_tablas_vidas_por_jugador():
+	_tablas_vidas_3d.clear()
+	if marcador_vidas_3d:
+		marcador_vidas_3d.visible = false
+		var p_marc := marcador_vidas_3d.get_parent()
+		if p_marc and p_marc is Node3D:
+			p_marc.visible = false
+
+	_mat_vida_activa = StandardMaterial3D.new()
+	_mat_vida_activa.albedo_color = Color(0.98, 0.18, 0.24)
+	_mat_vida_activa.emission_enabled = true
+	_mat_vida_activa.emission = Color(0.98, 0.16, 0.22) * 1.45
+
+	_mat_vida_perdida = StandardMaterial3D.new()
+	_mat_vida_perdida.albedo_color = Color(0.16, 0.16, 0.18)
+	_mat_vida_perdida.roughness = 0.85
+
+	var mat_base := StandardMaterial3D.new()
+	mat_base.albedo_color = Color(0.11, 0.09, 0.08)
+	mat_base.roughness = 0.72
+	var mat_borde := StandardMaterial3D.new()
+	mat_borde.albedo_color = Color(0.42, 0.34, 0.22)
+	mat_borde.metallic = 0.45
+	mat_borde.roughness = 0.4
+
+	var mesh_pip := BoxMesh.new()
+	mesh_pip.size = Vector3(0.036, 0.044, 0.014)
+	var mesh_tabla := BoxMesh.new()
+	mesh_tabla.size = Vector3(0.32, 0.095, 0.022)
+	var mesh_marco := BoxMesh.new()
+	mesh_marco.size = Vector3(0.34, 0.115, 0.016)
+
 	for pid in orden_turnos:
-		var st = estado_jugadores[pid]
-		var v = int(st["vidas"])
-		var txt_v = "♥".repeat(v) if v > 0 else "X"
-		lineas.append("%s: %s" % [st["nombre"].substr(0, 10), txt_v])
-	marcador_vidas_3d.text = "\n".join(lineas)
+		var seat: Dictionary = posiciones_asientos.get(pid, {})
+		if seat.is_empty():
+			continue
+		var pos_a: Vector3 = seat["pos"]
+		var rot_y: float = float(seat["rot_y"])
+		var dir_centro := Vector3(-pos_a.x, 0.0, -pos_a.z).normalized()
+
+		var cont := Node3D.new()
+		cont.name = "TablaVidas_%d" % pid
+		cont.position = Vector3(pos_a.x, 1.035, pos_a.z) + dir_centro * 0.56
+		cont.rotation = Vector3(-0.42, rot_y, 0.0)
+		contenedor_tapete_lineas.add_child(cont)
+
+		var marco := MeshInstance3D.new()
+		marco.mesh = mesh_marco
+		marco.position.z = -0.004
+		marco.material_override = mat_borde
+		cont.add_child(marco)
+
+		var base := MeshInstance3D.new()
+		base.mesh = mesh_tabla
+		base.material_override = mat_base
+		cont.add_child(base)
+
+		var pips: Array[MeshInstance3D] = []
+		for i in range(MAX_VIDAS):
+			var pip := MeshInstance3D.new()
+			pip.mesh = mesh_pip
+			pip.position = Vector3((float(i) - 2.0) * 0.056, 0.0, 0.012)
+			pip.material_override = _mat_vida_activa
+			cont.add_child(pip)
+			pips.append(pip)
+		_tablas_vidas_3d[pid] = pips
+
+func _actualizar_marcador_vidas_3d():
+	for pid in orden_turnos:
+		var st = estado_jugadores.get(pid, {})
+		var v := int(st.get("vidas", 0))
+		var pips: Array = _tablas_vidas_3d.get(pid, [])
+		for i in range(pips.size()):
+			var pip: MeshInstance3D = pips[i]
+			if is_instance_valid(pip):
+				pip.material_override = _mat_vida_activa if i < v else _mat_vida_perdida
 
 func _iniciar_nueva_ronda_host():
 	if not Network.es_autoridad_lobby() or partida_terminada: return
