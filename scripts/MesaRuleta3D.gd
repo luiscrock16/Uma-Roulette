@@ -63,6 +63,12 @@ var _mat_part_amarilla: StandardMaterial3D = null
 var _mesh_part_humo: SphereMesh = null
 var _mat_part_humo: StandardMaterial3D = null
 var _luz_disparo_reusable: OmniLight3D = null
+var _pool_part_cargada: CPUParticles3D = null
+var _pool_part_amarilla: CPUParticles3D = null
+var _pool_part_humo: CPUParticles3D = null
+var _capa_carga: CanvasLayer = null
+var _barra_carga: ProgressBar = null
+var _lbl_carga_estado: Label = null
 
 func _precargar_sfx():
 	for k in SFX_CATALOGO.keys():
@@ -183,30 +189,107 @@ func _ready():
 
 	_inicializar_secuencia_carga()
 
+func _crear_pantalla_carga():
+	_capa_carga = CanvasLayer.new()
+	_capa_carga.layer = 100
+	add_child(_capa_carga)
+
+	var bg := ColorRect.new()
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.03, 0.04, 0.06, 1.0)
+	_capa_carga.add_child(bg)
+
+	if ResourceLoader.exists("res://assets/ui/boot_splash.png"):
+		var tex_bg := TextureRect.new()
+		tex_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tex_bg.texture = load("res://assets/ui/boot_splash.png") as Texture2D
+		tex_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tex_bg.modulate = Color(1.0, 1.0, 1.0, 0.24)
+		_capa_carga.add_child(tex_bg)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(460, 140)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -230.0
+	panel.offset_right = 230.0
+	panel.offset_top = -70.0
+	panel.offset_bottom = 70.0
+	_capa_carga.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	panel.add_child(margin)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	margin.add_child(vb)
+
+	var lbl_tit := Label.new()
+	lbl_tit.text = "CARGANDO PARTIDA..."
+	lbl_tit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_tit.add_theme_font_size_override("font_size", 22)
+	vb.add_child(lbl_tit)
+
+	_barra_carga = ProgressBar.new()
+	_barra_carga.min_value = 0.0
+	_barra_carga.max_value = 100.0
+	_barra_carga.value = 0.0
+	_barra_carga.custom_minimum_size = Vector2(0, 26)
+	vb.add_child(_barra_carga)
+
+	_lbl_carga_estado = Label.new()
+	_lbl_carga_estado.text = "Iniciando..."
+	_lbl_carga_estado.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_carga_estado.modulate = Color(0.82, 0.90, 0.98)
+	vb.add_child(_lbl_carga_estado)
+
+func _actualizar_progreso_carga(pct: float, texto: String):
+	if _barra_carga:
+		_barra_carga.value = pct
+	if _lbl_carga_estado:
+		_lbl_carga_estado.text = texto
+
 func _inicializar_secuencia_carga():
 	esperando_animacion = true
-	cortina_despertar.visible = true
-	cortina_despertar.color = Color(0.03, 0.04, 0.06, 1.0)
-	lbl_turno_top.text = "CARGANDO PARTIDA..."
-	lbl_sub_top.text = "PREPARANDO ESCENARIO"
+	_crear_pantalla_carga()
+	_actualizar_progreso_carga(5.0, "Precargando efectos de sonido...")
 	await get_tree().process_frame
 
 	_precargar_sfx()
+	_actualizar_progreso_carga(18.0, "Cargando escenario...")
+	await get_tree().process_frame
+
 	_cargar_escenario_actual()
 	await get_tree().process_frame
 
-	lbl_sub_top.text = "CARGANDO PARTICIPANTES"
+	_actualizar_progreso_carga(30.0, "Preparando participantes...")
 	_cargar_participantes()
-	_construir_arma_festiva()
 	await _colocar_participantes_en_mesa()
-	await get_tree().process_frame
 
-	lbl_sub_top.text = "PREPARANDO MESA Y EFECTOS"
+	_actualizar_progreso_carga(72.0, "Preparando escopeta y mesa...")
+	_construir_arma_festiva()
 	_construir_tapete_y_slots()
 	_configurar_camara_primera_persona()
 	_actualizar_marcador_vidas_3d()
+	await get_tree().process_frame
+
+	_actualizar_progreso_carga(82.0, "Precalentando objetos y efectos...")
 	await _precalentar_particulas_y_shaders()
+	_actualizar_progreso_carga(100.0, "¡Listo!")
+	await get_tree().process_frame
 	_limpiar_texto_inferior()
+
+	if is_instance_valid(_capa_carga):
+		_capa_carga.queue_free()
+		_capa_carga = null
 
 	if Network.despertar_desde_secuestro:
 		Network.despertar_desde_secuestro = false
@@ -235,24 +318,68 @@ func _precalentar_particulas_y_shaders():
 	_mat_part_humo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mesh_part_humo.material = _mat_part_humo
 
-	for m_pre in [_mat_part_cargada, _mat_part_humo]:
-		var p_pre := CPUParticles3D.new()
-		p_pre.position = Vector3(0, -40, 0)
-		p_pre.amount = 2
-		p_pre.lifetime = 0.08
-		p_pre.one_shot = true
-		var sm := _mesh_part_disparo.duplicate() as SphereMesh
-		sm.material = m_pre
-		p_pre.mesh = sm
-		contenedor_particulas.add_child(p_pre)
-		p_pre.emitting = true
-		get_tree().create_timer(0.25).timeout.connect(p_pre.queue_free)
+	# Pool reutilizable de partículas de disparo y humo (0 instanciaciones al disparar)
+	var sm_carg := _mesh_part_disparo.duplicate() as SphereMesh
+	sm_carg.material = _mat_part_cargada
+	_pool_part_cargada = CPUParticles3D.new()
+	_pool_part_cargada.position = Vector3(0, -40, 0)
+	_pool_part_cargada.amount = 32
+	_pool_part_cargada.lifetime = 0.75
+	_pool_part_cargada.one_shot = true
+	_pool_part_cargada.explosiveness = 0.92
+	_pool_part_cargada.spread = 24.0
+	_pool_part_cargada.initial_velocity_min = 4.5
+	_pool_part_cargada.initial_velocity_max = 8.5
+	_pool_part_cargada.mesh = sm_carg
+	contenedor_particulas.add_child(_pool_part_cargada)
+	_pool_part_cargada.emitting = true
+
+	var sm_amar := _mesh_part_disparo.duplicate() as SphereMesh
+	sm_amar.material = _mat_part_amarilla
+	_pool_part_amarilla = CPUParticles3D.new()
+	_pool_part_amarilla.position = Vector3(0, -40, 0)
+	_pool_part_amarilla.amount = 32
+	_pool_part_amarilla.lifetime = 0.75
+	_pool_part_amarilla.one_shot = true
+	_pool_part_amarilla.explosiveness = 0.92
+	_pool_part_amarilla.spread = 24.0
+	_pool_part_amarilla.initial_velocity_min = 4.5
+	_pool_part_amarilla.initial_velocity_max = 8.5
+	_pool_part_amarilla.mesh = sm_amar
+	contenedor_particulas.add_child(_pool_part_amarilla)
+	_pool_part_amarilla.emitting = true
+
+	_pool_part_humo = CPUParticles3D.new()
+	_pool_part_humo.position = Vector3(0, -40, 0)
+	_pool_part_humo.amount = 16
+	_pool_part_humo.lifetime = 0.70
+	_pool_part_humo.one_shot = true
+	_pool_part_humo.explosiveness = 0.7
+	_pool_part_humo.spread = 28.0
+	_pool_part_humo.initial_velocity_min = 0.5
+	_pool_part_humo.initial_velocity_max = 1.2
+	_pool_part_humo.gravity = Vector3(0, 0.75, 0)
+	_pool_part_humo.mesh = _mesh_part_humo
+	contenedor_particulas.add_child(_pool_part_humo)
+	_pool_part_humo.emitting = true
+
 	_luz_disparo_reusable = OmniLight3D.new()
 	_luz_disparo_reusable.light_color = Color(1.0, 0.88, 0.55)
 	_luz_disparo_reusable.light_energy = 0.0
 	_luz_disparo_reusable.omni_range = 10.5
 	contenedor_particulas.add_child(_luz_disparo_reusable)
 	await get_tree().process_frame
+
+	# Precalentar todos los objetos usables uno por uno para evitar tirones en Ronda 2+
+	var tipos_pre := ["LUPA", "PRESION", "ZANAHORIA", "REFRESCO", "SALTAR", "TELEFONO", "INVERSOR", "HERRADURA", "ARPON"]
+	for idx_o in range(tipos_pre.size()):
+		var obj_pre := OBJETOS_3D_SCRIPT.crear_objeto(tipos_pre[idx_o])
+		obj_pre.position = Vector3(0, -35, 0)
+		obj_pre.scale = Vector3.ONE * 0.05
+		contenedor_particulas.add_child(obj_pre)
+		_actualizar_progreso_carga(85.0 + float(idx_o + 1), "Precalentando objetos (%d/%d)..." % [idx_o + 1, tipos_pre.size()])
+		await get_tree().process_frame
+		obj_pre.queue_free()
 
 func _iniciar_con_despertar():
 	await _secuencia_despertar_spica()
@@ -416,6 +543,7 @@ func _colocar_participantes_en_mesa():
 		av.add_child(lbl_nom)
 		labels_objetivo_avatar[pid] = lbl_nom
 		avatares[pid] = av
+		_actualizar_progreso_carga(30.0 + (float(i + 1) / maxf(1.0, float(n))) * 40.0, "Cargando a %s..." % info["nombre"])
 		await get_tree().process_frame
 
 	_actualizar_etiquetas_3d()
@@ -2193,20 +2321,10 @@ func _vibrar_camara_tension(duracion: float):
 	camara.v_offset = 0.0
 
 func _lanzar_humo_vacio():
-	var part := CPUParticles3D.new()
-	part.position = boca_arma.global_position
-	part.amount = 16
-	part.lifetime = 0.70
-	part.one_shot = true
-	part.explosiveness = 0.7
-	part.spread = 28.0
-	part.initial_velocity_min = 0.5
-	part.initial_velocity_max = 1.2
-	part.gravity = Vector3(0, 0.75, 0)
-	part.mesh = _mesh_part_humo
-	contenedor_particulas.add_child(part)
-	part.emitting = true
-	get_tree().create_timer(1.1).timeout.connect(part.queue_free)
+	if _pool_part_humo and is_instance_valid(_pool_part_humo):
+		_pool_part_humo.position = boca_arma.global_position
+		_pool_part_humo.restart()
+		_pool_part_humo.emitting = true
 
 func _efecto_flashazo_impacto_local():
 	flash_disparo.visible = true
@@ -2269,27 +2387,14 @@ func _apuntar_arma_a(pid_objetivo: int):
 	await tw.finished
 
 func _lanzar_particulas_disparo(carga: String, pid_objetivo: int):
-	var part := CPUParticles3D.new()
-	part.position = boca_arma.global_position
-	part.amount = 36
-	part.lifetime = 0.75
-	part.one_shot = true
-	part.explosiveness = 0.92
-	part.spread = 24.0
-	part.initial_velocity_min = 4.5
-	part.initial_velocity_max = 8.5
-
-	if posiciones_asientos.has(pid_objetivo):
-		var dir = (posiciones_asientos[pid_objetivo]["pos"] + Vector3(0, 0.85, 0) - boca_arma.global_position).normalized()
-		part.direction = dir
-
-	var mesh := _mesh_part_disparo.duplicate() as SphereMesh
-	mesh.material = _mat_part_cargada if carga == "CARGADA" else _mat_part_amarilla
-	part.mesh = mesh
-
-	contenedor_particulas.add_child(part)
-	part.emitting = true
-	get_tree().create_timer(1.2).timeout.connect(part.queue_free)
+	var part := _pool_part_cargada if carga == "CARGADA" else _pool_part_amarilla
+	if part and is_instance_valid(part):
+		part.position = boca_arma.global_position
+		if posiciones_asientos.has(pid_objetivo):
+			var dir = (posiciones_asientos[pid_objetivo]["pos"] + Vector3(0, 0.85, 0) - boca_arma.global_position).normalized()
+			part.direction = dir
+		part.restart()
+		part.emitting = true
 
 	# Destello real reutilizable para no recompilar shaders de luz en WebGL2 al disparar
 	if carga == "CARGADA" and _luz_disparo_reusable and is_instance_valid(_luz_disparo_reusable):

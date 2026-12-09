@@ -14,8 +14,12 @@ const CATALOGO_PERSONAJES = [
 	{"nombre": "Oguri Cap", "color_primario": Color(0.35, 0.68, 0.88), "color_pelo": Color(0.75, 0.78, 0.84), "modelo_pmx": "res://assets/characters/oguri/Oguri Cap.pmx"},
 	{"nombre": "Gold Ship", "color_primario": Color(0.92, 0.25, 0.28), "color_pelo": Color(0.85, 0.87, 0.92), "modelo_pmx": "res://assets/characters/gold Ship/Gold Ship.pmx"},
 	{"nombre": "Manhattan Cafe", "color_primario": Color(0.32, 0.28, 0.42), "color_pelo": Color(0.18, 0.16, 0.22), "modelo_pmx": "res://assets/characters/Cafe/Manhattan Cafe.pmx"},
-	{"nombre": "Agnes Tachyon", "color_primario": Color(0.30, 0.72, 0.65), "color_pelo": Color(0.55, 0.40, 0.30), "modelo_pmx": "res://assets/characters/tachyon/Agnes Tachyon.pmx"}
+	{"nombre": "Agnes Tachyon", "color_primario": Color(0.30, 0.72, 0.65), "color_pelo": Color(0.55, 0.40, 0.30), "modelo_pmx": "res://assets/characters/tachyon/Agnes Tachyon.pmx"},
+	{"nombre": "Seiun Sky", "color_primario": Color(0.38, 0.80, 0.78), "color_pelo": Color(0.56, 0.82, 0.80), "modelo_pmx": "res://assets/characters/seiun sky/Seiun Sky.pmx"}
 ]
+
+var cache_modelos_personajes: Dictionary = {}
+var _precarga_iniciada: bool = false
 
 var nombre_local: String = "Entrenador"
 var personaje_local_idx: int = 0
@@ -44,6 +48,18 @@ func _ready():
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	call_deferred("precargar_modelos_personajes_async")
+
+func precargar_modelos_personajes_async():
+	if _precarga_iniciada:
+		return
+	_precarga_iniciada = true
+	await get_tree().process_frame
+	for c in CATALOGO_PERSONAJES:
+		var ruta := str(c.get("modelo_pmx", ""))
+		if ruta != "" and not cache_modelos_personajes.has(ruta) and ResourceLoader.exists(ruta):
+			cache_modelos_personajes[ruta] = ResourceLoader.load(ruta)
+			await get_tree().process_frame
 
 func _configurar_acciones_movimiento():
 	var mapa = {

@@ -78,7 +78,10 @@ func _construir_placeholder_chibi():
 	var info = Network.CATALOGO_PERSONAJES[personaje_idx]
 	var ruta_pmx: String = str(info.get("modelo_pmx", ""))
 	if ruta_pmx != "" and ResourceLoader.exists(ruta_pmx):
-		var escena_pmx = load(ruta_pmx)
+		var escena_pmx = Network.cache_modelos_personajes.get(ruta_pmx)
+		if not escena_pmx:
+			escena_pmx = load(ruta_pmx)
+			Network.cache_modelos_personajes[ruta_pmx] = escena_pmx
 		if escena_pmx is PackedScene:
 			var inst: Node3D = escena_pmx.instantiate()
 			inst.name = "ChibiPMX"
