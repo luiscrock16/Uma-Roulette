@@ -601,7 +601,7 @@ func _colocar_participantes_en_mesa():
 		var pos := Vector3(cos(ang) * dist_asiento, 0.80, sin(ang) * dist_asiento)
 		var rot_y := atan2(-pos.x, -pos.z)
 		posiciones_asientos[pid] = {"pos": pos, "rot_y": rot_y}
-		if pid == mi_id_asiento:
+		if pid == mi_id_asiento or pid == Network.mi_id_red:
 			continue
 
 		var av = ESCENA_CHIBI.instantiate()
@@ -705,6 +705,8 @@ func _crear_marco_cuadro_tapete(centro: Vector3, ancho: float, largo: float, yaw
 
 func _configurar_camara_primera_persona():
 	if not posiciones_asientos.has(mi_id_asiento): return
+	if avatares.has(mi_id_asiento) and is_instance_valid(avatares[mi_id_asiento]):
+		avatares[mi_id_asiento].visible = false
 	var seat = posiciones_asientos[mi_id_asiento]
 	var pos_asiento: Vector3 = seat["pos"]
 	camara.position = Vector3(pos_asiento.x, 1.66, pos_asiento.z)
@@ -1410,7 +1412,8 @@ func _mostrar_y_recargar_cargas(resumen_visible: Array):
 	camara_bloqueada_disparo = true
 	var cam_pos_ini := camara.position
 	var cam_rot_ini := camara.rotation
-	var pos_enfoque_cam := cam_pos_ini + Vector3(0.18, 0.44, -0.35)
+	var dir_a_mesa := (Vector3(0.0, 0.0, 0.0) - Vector3(cam_pos_ini.x, 0.0, cam_pos_ini.z)).normalized()
+	var pos_enfoque_cam := cam_pos_ini + dir_a_mesa * 0.35 + Vector3(0.0, 0.44, 0.0)
 	var objetivo_bandeja := Vector3(0.68, 1.02, 0.02)
 	var dir_look := (objetivo_bandeja - pos_enfoque_cam).normalized()
 	var basis_look := Transform3D().looking_at(dir_look, Vector3.UP).basis
