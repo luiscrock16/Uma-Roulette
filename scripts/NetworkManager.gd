@@ -13,11 +13,11 @@ const URL_RELAY_DEFECTO: String = "wss://uma-roulette.onrender.com"
 const RELAY_PEER_SCRIPT = preload("res://scripts/WebSocketRelayPeer.gd")
 
 const CATALOGO_PERSONAJES = [
-	{"nombre": "Oguri Cap", "color_primario": Color(0.35, 0.68, 0.88), "color_pelo": Color(0.75, 0.78, 0.84), "sprite_dir": "Oguri Cap", "sprite_prefijo": "ogcp"},
-	{"nombre": "Gold Ship", "color_primario": Color(0.92, 0.25, 0.28), "color_pelo": Color(0.85, 0.87, 0.92), "sprite_dir": "Gold Ship", "sprite_prefijo": "gosp"},
-	{"nombre": "Manhattan Cafe", "color_primario": Color(0.32, 0.28, 0.42), "color_pelo": Color(0.18, 0.16, 0.22), "sprite_dir": "Manhattan Cafe", "sprite_prefijo": "maca"},
-	{"nombre": "Agnes Tachyon", "color_primario": Color(0.30, 0.72, 0.65), "color_pelo": Color(0.55, 0.40, 0.30), "sprite_dir": "Agnes Tachyon", "sprite_prefijo": "agtc"},
-	{"nombre": "Seiun Sky", "color_primario": Color(0.38, 0.80, 0.78), "color_pelo": Color(0.56, 0.82, 0.80), "sprite_dir": "Seiun Sky", "sprite_prefijo": "sesk"}
+	{"nombre": "Oguri Cap", "color_primario": Color(0.35, 0.68, 0.88), "color_pelo": Color(0.75, 0.78, 0.84), "sprite_dir": "Oguri Cap", "sprite_prefijo": "ogcp", "modelo_pmx": "res://assets/characters/oguri/Oguri Cap.pmx"},
+	{"nombre": "Gold Ship", "color_primario": Color(0.92, 0.25, 0.28), "color_pelo": Color(0.85, 0.87, 0.92), "sprite_dir": "Gold Ship", "sprite_prefijo": "gosp", "modelo_pmx": "res://assets/characters/gold Ship/Gold Ship.pmx"},
+	{"nombre": "Manhattan Cafe", "color_primario": Color(0.32, 0.28, 0.42), "color_pelo": Color(0.18, 0.16, 0.22), "sprite_dir": "Manhattan Cafe", "sprite_prefijo": "maca", "modelo_pmx": "res://assets/characters/Cafe/Manhattan Cafe.pmx"},
+	{"nombre": "Agnes Tachyon", "color_primario": Color(0.30, 0.72, 0.65), "color_pelo": Color(0.55, 0.40, 0.30), "sprite_dir": "Agnes Tachyon", "sprite_prefijo": "agtc", "modelo_pmx": "res://assets/characters/tachyon/Agnes Tachyon.pmx"},
+	{"nombre": "Seiun Sky", "color_primario": Color(0.38, 0.80, 0.78), "color_pelo": Color(0.56, 0.82, 0.80), "sprite_dir": "Seiun Sky", "sprite_prefijo": "sesk", "modelo_pmx": "res://assets/characters/seiun sky/Seiun Sky.pmx"}
 ]
 
 var cache_modelos_personajes: Dictionary = {}
@@ -39,6 +39,7 @@ var mesas: Dictionary = {}
 # Datos de la partida activa al cambiar a mesa_ruleta.tscn
 var partida_actual: Dictionary = {}
 var despertar_desde_secuestro: bool = false
+var modo_graficos_ligero: bool = true
 var _jugadores_cargados: Dictionary = {}
 var _jugadores_esperados_carga: Array[int] = []
 var _todos_cargaron_ya: bool = false

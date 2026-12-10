@@ -59,6 +59,16 @@ func _ready():
 
 	btn_modo.pressed.connect(_on_btn_modo_pressed)
 	btn_escenario.pressed.connect(_on_btn_escenario_pressed)
+
+	var btn_graficos := Button.new()
+	btn_graficos.name = "BtnGraficos"
+	btn_graficos.custom_minimum_size = Vector2(240, 0)
+	btn_graficos.text = "Gráficos: Optimizado (Sprites)" if Network.modo_graficos_ligero else "Gráficos: Completo (Chibis 3D)"
+	btn_graficos.pressed.connect(func():
+		Network.modo_graficos_ligero = not Network.modo_graficos_ligero
+		btn_graficos.text = "Gráficos: Optimizado (Sprites)" if Network.modo_graficos_ligero else "Gráficos: Completo (Chibis 3D)"
+	)
+	btn_escenario.get_parent().add_child(btn_graficos)
 	btn_add_bot.pressed.connect(func(): Network.solicitar_agregar_bot(_mesa_seleccionada))
 	btn_rem_bot.pressed.connect(func(): Network.solicitar_quitar_bot(_mesa_seleccionada))
 	btn_iniciar.pressed.connect(_on_btn_iniciar_pressed)

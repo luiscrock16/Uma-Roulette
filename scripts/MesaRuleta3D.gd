@@ -605,6 +605,8 @@ func _colocar_participantes_en_mesa():
 			continue
 
 		var av = ESCENA_CHIBI.instantiate()
+		if not Network.modo_graficos_ligero:
+			av.set_script(load("res://scripts/PersonajeChibi3D_Full.gd"))
 		av.name = "Chibi_%d" % pid
 		contenedor_jugadores.add_child(av)
 		av.position = pos

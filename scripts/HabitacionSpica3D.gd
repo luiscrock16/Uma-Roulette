@@ -61,13 +61,14 @@ func _enlazar_nodos_escena():
 			var b_nodo := nodo_bombillos.get_node_or_null("Bombillo%d" % i)
 			if b_nodo:
 				var luz := b_nodo.get_node_or_null("Luz") as OmniLight3D
-				if luz:
+				if Network.modo_graficos_ligero and luz:
 					luz.queue_free()
+					luz = null
 				var foco := b_nodo.get_node_or_null("Foco") as MeshInstance3D
 				var mat_b: StandardMaterial3D = foco.material_override as StandardMaterial3D if foco else null
-				if mat_b:
+				if mat_b and (Network.modo_graficos_ligero or luz):
 					_bombillos.append({
-						"luz": null,
+						"luz": luz,
 						"mat": mat_b,
 						"pos": b_nodo.position,
 						"encendido": true
@@ -78,7 +79,7 @@ func _enlazar_nodos_escena():
 		_mat_tubo_central = tubo.material_override as StandardMaterial3D
 
 	_luz_tenue_mesa = get_node_or_null("LuzTenueMesa") as OmniLight3D
-	if _luz_tenue_mesa:
+	if Network.modo_graficos_ligero and _luz_tenue_mesa:
 		_luz_tenue_mesa.queue_free()
 		_luz_tenue_mesa = null
 	_cono_luz_central = get_node_or_null("ConoLuzCentral") as SpotLight3D
