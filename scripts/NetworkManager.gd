@@ -5,6 +5,8 @@ signal mesas_actualizadas
 signal partida_iniciada(mesa_id: int, config_partida: Dictionary)
 signal secuencia_secuestro_iniciada(mesa_id: int)
 signal conexion_estado_cambiado(conectado: bool, mensaje: String)
+signal todos_listos_para_jugar
+signal carga_jugadores_progreso(listos: int, total: int)
 
 const PUERTO_DEFECTO: int = 7777
 const URL_RELAY_DEFECTO: String = "wss://uma-roulette.onrender.com"
@@ -37,6 +39,9 @@ var mesas: Dictionary = {}
 # Datos de la partida activa al cambiar a mesa_ruleta.tscn
 var partida_actual: Dictionary = {}
 var despertar_desde_secuestro: bool = false
+var _jugadores_cargados: Dictionary = {}
+var _jugadores_esperados_carga: Array[int] = []
+var _todos_cargaron_ya: bool = false
 
 func _ready():
 	_configurar_acciones_movimiento()
@@ -246,6 +251,9 @@ func _on_peer_disconnected(id: int):
 	if es_autoridad_lobby():
 		_liberar_asiento_jugador(id)
 		jugadores.erase(id)
+		_jugadores_esperados_carga.erase(id)
+		_jugadores_cargados.erase(id)
+		_verificar_todos_cargados()
 		_difundir_estado_lobby()
 
 @rpc("any_peer", "reliable")
@@ -462,6 +470,12 @@ func _procesar_iniciar_mesa(mesa_id: int):
 	if participantes.size() < 2:
 		return
 	m["en_juego"] = true
+	_jugadores_cargados.clear()
+	_jugadores_esperados_carga.clear()
+	_todos_cargaron_ya = false
+	for p in participantes:
+		if not bool(p.get("es_bot", false)):
+			_jugadores_esperados_carga.append(int(p["id"]))
 	var cfg = {
 		"mesa_id": mesa_id,
 		"modo": m["modo"],
@@ -477,6 +491,7 @@ func _procesar_iniciar_mesa(mesa_id: int):
 func rpc_arrancar_mesa_clientes(cfg: Dictionary):
 	partida_actual = cfg
 	despertar_desde_secuestro = true
+	_todos_cargaron_ya = false
 	var voy_a_jugar = false
 	for p in cfg["participantes"]:
 		if int(p["id"]) == mi_id_red:
@@ -514,3 +529,58 @@ func rpc_sincronizar_estado_lobby(nuevos_jugadores: Dictionary, nuevas_mesas: Di
 	mesas = nuevas_mesas.duplicate(true)
 	lista_jugadores_actualizada.emit()
 	mesas_actualizadas.emit()
+
+func estan_todos_listos() -> bool:
+	return _todos_cargaron_ya
+
+func notificar_escena_mesa_cargada():
+	if not multiplayer.has_multiplayer_peer():
+		_todos_cargaron_ya = true
+		todos_listos_para_jugar.emit()
+		return
+	if es_autoridad_lobby():
+		_registrar_jugador_cargado(mi_id_red)
+	else:
+		rpc_confirmar_carga_completa.rpc_id(1)
+
+@rpc("any_peer", "reliable")
+func rpc_confirmar_carga_completa():
+	if not es_autoridad_lobby(): return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		sender_id = mi_id_red
+	_registrar_jugador_cargado(sender_id)
+
+func _registrar_jugador_cargado(peer_id: int):
+	if _todos_cargaron_ya:
+		return
+	_jugadores_cargados[peer_id] = true
+	_verificar_todos_cargados()
+
+func _verificar_todos_cargados():
+	if _todos_cargaron_ya or _jugadores_esperados_carga.is_empty():
+		return
+	var listos := 0
+	var total := _jugadores_esperados_carga.size()
+	for pid in _jugadores_esperados_carga:
+		if _jugadores_cargados.get(pid, false):
+			listos += 1
+	if multiplayer.has_multiplayer_peer():
+		rpc_actualizar_progreso_carga.rpc(listos, total)
+	else:
+		carga_jugadores_progreso.emit(listos, total)
+	if listos >= total:
+		_todos_cargaron_ya = true
+		if multiplayer.has_multiplayer_peer():
+			rpc_todos_listos_para_jugar.rpc()
+		else:
+			todos_listos_para_jugar.emit()
+
+@rpc("call_local", "reliable")
+func rpc_actualizar_progreso_carga(listos: int, total: int):
+	carga_jugadores_progreso.emit(listos, total)
+
+@rpc("call_local", "reliable")
+func rpc_todos_listos_para_jugar():
+	_todos_cargaron_ya = true
+	todos_listos_para_jugar.emit()

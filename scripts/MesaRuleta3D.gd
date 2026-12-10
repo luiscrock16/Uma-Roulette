@@ -344,6 +344,18 @@ func _inicializar_secuencia_carga():
 
 	_actualizar_progreso_carga(82.0, "Precalentando objetos y efectos...")
 	await _precalentar_particulas_y_shaders()
+
+	if multiplayer.has_multiplayer_peer():
+		_actualizar_progreso_carga(95.0, "Esperando a los demás jugadores...")
+		var cb_prog := func(listos: int, total: int):
+			_actualizar_progreso_carga(95.0, "Esperando a los demás jugadores (%d/%d)..." % [listos, total])
+		Network.carga_jugadores_progreso.connect(cb_prog)
+		Network.notificar_escena_mesa_cargada()
+		if not Network.estan_todos_listos():
+			await Network.todos_listos_para_jugar
+		if Network.carga_jugadores_progreso.is_connected(cb_prog):
+			Network.carga_jugadores_progreso.disconnect(cb_prog)
+
 	_actualizar_progreso_carga(100.0, "¡Listo!")
 	await get_tree().process_frame
 	_limpiar_texto_inferior()
