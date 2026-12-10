@@ -63,7 +63,15 @@ func precargar_modelos_personajes_async():
 	for c in CATALOGO_PERSONAJES:
 		var ruta := str(c.get("modelo_pmx", ""))
 		if ruta != "" and not cache_modelos_personajes.has(ruta) and ResourceLoader.exists(ruta):
-			cache_modelos_personajes[ruta] = ResourceLoader.load(ruta)
+			var err := ResourceLoader.load_threaded_request(ruta)
+			if err == OK:
+				while ResourceLoader.load_threaded_get_status(ruta) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+					await get_tree().process_frame
+				var res := ResourceLoader.load_threaded_get(ruta)
+				if res:
+					cache_modelos_personajes[ruta] = res
+			else:
+				cache_modelos_personajes[ruta] = ResourceLoader.load(ruta)
 			await get_tree().process_frame
 
 func _configurar_acciones_movimiento():

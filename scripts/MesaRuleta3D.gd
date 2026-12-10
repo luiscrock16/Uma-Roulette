@@ -9,7 +9,7 @@ extends Node3D
 @onready var contenedor_tapete_lineas: Node3D = $MesaCentral/ContenedorTapeteLineas
 @onready var contenedor_particulas: Node3D = $ContenedorParticulas
 @onready var marcador_vidas_3d: Label3D = $MesaCentral/MarcadorVidas/LabelVidas3D
-@onready var habitacion_spica: Node3D = $HabitacionSpica
+var habitacion_spica: Node3D = null
 @onready var world_env_mesa: WorldEnvironment = $WorldEnvironment
 @onready var dir_light_mesa: DirectionalLight3D = $DirectionalLight3D
 @onready var luz_mesa_nodo: OmniLight3D = $LuzMesa
@@ -30,7 +30,6 @@ extends Node3D
 @onready var flash_disparo: ColorRect = $HUD/FlashDisparo
 
 const ESCENA_CHIBI = preload("res://escenas/personaje_chibi_3d.tscn")
-const ESCENA_AGUAS_TURBIAS = preload("res://escenas/muelle_aguas_turbias.tscn")
 const ESCOPETA_3D_SCRIPT = preload("res://scripts/EscopetaTematica3D.gd")
 const ESCOPETA_DESTINO_SCRIPT = preload("res://scripts/EscopetaDestino3D.gd")
 const OBJETOS_3D_SCRIPT = preload("res://scripts/ObjetosUsables3D.gd")
@@ -505,12 +504,16 @@ func _secuencia_despertar_spica():
 
 func _cargar_escenario_actual():
 	escenario_actual = str(Network.partida_actual.get("escenario", "SPICA"))
+	if is_instance_valid(habitacion_spica):
+		habitacion_spica.queue_free()
+		habitacion_spica = null
+
 	if escenario_actual == "AGUAS_TURBIAS":
-		if habitacion_spica:
-			habitacion_spica.queue_free()
-		var muelle := ESCENA_AGUAS_TURBIAS.instantiate()
-		add_child(muelle)
-		habitacion_spica = muelle
+		var escena_muelle := load("res://escenas/muelle_aguas_turbias.tscn") as PackedScene
+		if escena_muelle:
+			var muelle := escena_muelle.instantiate()
+			add_child(muelle)
+			habitacion_spica = muelle
 		var borde_mi := get_node_or_null("MesaCentral/BordeMadera") as MeshInstance3D
 		if borde_mi:
 			var mb := StandardMaterial3D.new()
@@ -523,7 +526,15 @@ func _cargar_escenario_actual():
 			mt.albedo_color = Color(0.11, 0.24, 0.20)
 			mt.roughness = 0.88
 			tapete_mi.material_override = mt
-		if habitacion_spica.has_method("establecer_fase_iluminacion"):
+		if is_instance_valid(habitacion_spica) and habitacion_spica.has_method("establecer_fase_iluminacion"):
+			habitacion_spica.establecer_fase_iluminacion(0, world_env_mesa, dir_light_mesa, luz_mesa_nodo, false)
+	else:
+		var escena_spica := load("res://escenas/habitacion_spica.tscn") as PackedScene
+		if escena_spica:
+			var spica := escena_spica.instantiate()
+			add_child(spica)
+			habitacion_spica = spica
+		if is_instance_valid(habitacion_spica) and habitacion_spica.has_method("establecer_fase_iluminacion"):
 			habitacion_spica.establecer_fase_iluminacion(0, world_env_mesa, dir_light_mesa, luz_mesa_nodo, false)
 
 func _cargar_participantes():
