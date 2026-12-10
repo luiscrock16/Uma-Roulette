@@ -39,6 +39,7 @@ var _rest_rots: Dictionary = {} # int -> Quaternion
 var _global_rest_bases: Dictionary = {} # int -> Basis
 var _anim_actual: String = "idle_lobby"
 var _tiempo_en_anim: float = 0.0
+var _acum_anim_delta: float = 0.0
 
 func _ready():
 	call_deferred("_construir_si_falta")
@@ -220,8 +221,7 @@ func _normalizar_y_estilizar_pmx(raiz_pmx: Node3D):
 			else:
 				aabb_total = aabb_total.merge(local_aabb)
 
-		if OS.has_feature("web"):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var surf_count = mi.mesh.get_surface_count() if mi.mesh else 0
 		for s in range(surf_count):
 			var surf_nom: String = str(mi.mesh.surface_get_name(s)).to_lower()
@@ -286,7 +286,8 @@ func _normalizar_y_estilizar_pmx(raiz_pmx: Node3D):
 						mat_body.set_shader_parameter("albedo_tex", tex_orig)
 					mat_body.set_shader_parameter("albedo_color", col_orig)
 					mat_body.set_shader_parameter("alpha_scissor", 0.35 if tex_orig != null else 0.0)
-					mat_body.next_pass = _mat_outline_compartido
+					if not OS.has_feature("web"):
+						mat_body.next_pass = _mat_outline_compartido
 					_cache_mat_body[cache_key] = mat_body
 				mi.set_surface_override_material(s, mat_body)
 				if mi.mesh and mi.mesh.surface_get_material(s) == null:
@@ -827,7 +828,11 @@ func _recolectar_meshes(nodo: Node, salida: Array[MeshInstance3D]):
 
 func _physics_process(delta: float):
 	_tiempo_anim += delta
-	_actualizar_animacion_esqueleto(delta)
+	_acum_anim_delta += delta
+	if _acum_anim_delta >= 0.033:
+		if is_visible_in_tree():
+			_actualizar_animacion_esqueleto(_acum_anim_delta)
+		_acum_anim_delta = 0.0
 	if esta_sentado:
 		if _cuerpo_visual and not _esqueleto:
 			_cuerpo_visual.position.y = -0.22 + sin(_tiempo_anim * 2.4) * 0.018

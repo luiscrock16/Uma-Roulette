@@ -50,8 +50,31 @@ var _rng := RandomNumberGenerator.new()
 func _ready():
 	_rng.randomize()
 	_enlazar_nodos_escena()
+	_crear_oclusores_paredes()
 	_inicializar_bgm()
 	_actualizar_musica_fase(0)
+	call_deferred("_optimizar_mallas_estaticas")
+
+const OPTIMIZADOR_ESCENA = preload("res://scripts/OptimizadorEscena.gd")
+
+func _optimizar_mallas_estaticas():
+	await OPTIMIZADOR_ESCENA.fusionar(self, PackedStringArray(["Bombillos", "Televisor", "Ventilador", "TuboCentral", "MallaConoLuz"]), get_tree())
+
+func _crear_oclusores_paredes():
+	var paredes := [
+		{"pos": Vector3(0, ALTO_SALA * 0.5, -FONDO_SALA * 0.5 - 0.1), "size": Vector3(ANCHO_SALA, ALTO_SALA, 0.2)},
+		{"pos": Vector3(0, ALTO_SALA * 0.5, FONDO_SALA * 0.5 + 0.1), "size": Vector3(ANCHO_SALA, ALTO_SALA, 0.2)},
+		{"pos": Vector3(-ANCHO_SALA * 0.5 - 0.1, ALTO_SALA * 0.5, 0), "size": Vector3(0.2, ALTO_SALA, FONDO_SALA)},
+		{"pos": Vector3(ANCHO_SALA * 0.5 + 0.1, ALTO_SALA * 0.5, 0), "size": Vector3(0.2, ALTO_SALA, FONDO_SALA)},
+	]
+	for i in range(paredes.size()):
+		var oc := OccluderInstance3D.new()
+		oc.name = "OclusorPared_%d" % i
+		var box := BoxOccluder3D.new()
+		box.size = paredes[i]["size"]
+		oc.occluder = box
+		oc.position = paredes[i]["pos"]
+		add_child(oc)
 
 func _enlazar_nodos_escena():
 	_bombillos.clear()

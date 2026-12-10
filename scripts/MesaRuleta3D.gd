@@ -163,6 +163,9 @@ var _es_tactil: bool = false
 const OBJETOS_CON_OBJETIVO := ["SALTAR", "ARPON"]
 
 func _ready():
+	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
+		get_viewport().scaling_3d_scale = 0.80
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	panel_fin.visible = false
 	hbox_objetivos.visible = false
 	hbox_confirmar_obj.visible = false

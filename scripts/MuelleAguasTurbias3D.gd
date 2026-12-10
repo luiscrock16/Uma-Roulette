@@ -47,6 +47,12 @@ func _ready():
 	_construir_capas_bruma_puerto()
 	_inicializar_bgm()
 	_actualizar_musica_fase(0)
+	call_deferred("_optimizar_mallas_estaticas")
+
+const OPTIMIZADOR_ESCENA = preload("res://scripts/OptimizadorEscena.gd")
+
+func _optimizar_mallas_estaticas():
+	await OPTIMIZADOR_ESCENA.fusionar(self, PackedStringArray(["Faroles", "MovimientosAgua", "PykeAsechando", "MarAgitado", "LlamaVela"]), get_tree(), 25.0)
 
 func _enlazar_nodos_escena():
 	_faroles.clear()
