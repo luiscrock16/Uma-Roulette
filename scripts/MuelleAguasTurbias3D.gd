@@ -56,18 +56,26 @@ func _enlazar_nodos_escena():
 			var f_nodo := nodo_faroles.get_node_or_null("Farol%d" % i)
 			if f_nodo:
 				var luz := f_nodo.get_node_or_null("Luz") as OmniLight3D
+				if luz:
+					luz.queue_free()
 				var cristal := f_nodo.get_node_or_null("Cristal") as MeshInstance3D
 				var mat_f: StandardMaterial3D = cristal.material_override as StandardMaterial3D if cristal else null
-				if luz and mat_f:
+				if mat_f:
 					_faroles.append({
-						"luz": luz,
+						"luz": null,
 						"mat": mat_f,
 						"pos": f_nodo.position,
 						"encendido": true
 					})
 
 	_luz_tenue_mesa = get_node_or_null("LuzTenueMesa") as OmniLight3D
+	if _luz_tenue_mesa:
+		_luz_tenue_mesa.queue_free()
+		_luz_tenue_mesa = null
 	_luz_vela = get_node_or_null("LuzVela") as OmniLight3D
+	if _luz_vela:
+		_luz_vela.omni_range = 7.5
+		_luz_vela.light_energy = 1.65
 	_llama_vela = find_child("LlamaVela", true, false) as Node3D
 
 	_pyke = get_node_or_null("PykeAsechando") as Node3D
@@ -235,7 +243,8 @@ func establecer_fase_iluminacion(fase: int, world_env: WorldEnvironment = null, 
 		if f["encendido"] and not debe_estar and con_explosion:
 			_lanzar_chispazo_farol(f["pos"], luz, mat_f)
 		else:
-			luz.light_energy = 0.72 if debe_estar else 0.0
+			if is_instance_valid(luz):
+				luz.light_energy = 0.72 if debe_estar else 0.0
 			mat_f.emission_energy_multiplier = 2.0 if debe_estar else 0.0
 		f["encendido"] = debe_estar
 
@@ -287,12 +296,12 @@ func establecer_fase_iluminacion(fase: int, world_env: WorldEnvironment = null, 
 		var tw_d := create_tween()
 		tw_d.tween_property(dir_light, "light_energy", dir_energias[_fase_actual], 0.7)
 	if luz_mesa:
-		luz_mesa.light_color = Color(1.0, 0.80, 0.52)
-		var tw_m := create_tween()
-		tw_m.tween_property(luz_mesa, "light_energy", mesa_energias[_fase_actual], 0.7)
-	if _luz_tenue_mesa:
-		var tw_t := create_tween()
-		tw_t.tween_property(_luz_tenue_mesa, "light_energy", tenue_energias[_fase_actual], 0.7)
+		luz_mesa.light_energy = 0.0
+		luz_mesa.visible = false
+	if _luz_vela:
+		var vela_energias := [1.85, 1.70, 1.55, 1.40, 1.25, 1.15]
+		var tw_v := create_tween()
+		tw_v.tween_property(_luz_vela, "light_energy", vela_energias[_fase_actual], 0.7)
 
 	_actualizar_musica_fase(_fase_actual)
 
@@ -363,12 +372,16 @@ func _lanzar_chispazo_farol(pos: Vector3, luz: OmniLight3D, mat_f: StandardMater
 			add_child(asp)
 			asp.finished.connect(asp.queue_free)
 			asp.play()
-	luz.light_energy = 1.8
+	if is_instance_valid(luz):
+		luz.light_energy = 1.8
 	mat_f.emission_energy_multiplier = 3.2
 	_spawn_particulas_espectrales(pos, Color(1.0, 0.72, 0.30), 14)
 	var tw := create_tween()
-	tw.tween_property(luz, "light_energy", 0.0, 0.25)
-	tw.parallel().tween_property(mat_f, "emission_energy_multiplier", 0.0, 0.25)
+	if is_instance_valid(luz):
+		tw.tween_property(luz, "light_energy", 0.0, 0.25)
+		tw.parallel().tween_property(mat_f, "emission_energy_multiplier", 0.0, 0.25)
+	else:
+		tw.tween_property(mat_f, "emission_energy_multiplier", 0.0, 0.25)
 
 func _spawn_particulas_espectrales(pos: Vector3, col: Color, cant: int = 20):
 	var p := CPUParticles3D.new()

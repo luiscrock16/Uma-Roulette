@@ -61,11 +61,13 @@ func _enlazar_nodos_escena():
 			var b_nodo := nodo_bombillos.get_node_or_null("Bombillo%d" % i)
 			if b_nodo:
 				var luz := b_nodo.get_node_or_null("Luz") as OmniLight3D
+				if luz:
+					luz.queue_free()
 				var foco := b_nodo.get_node_or_null("Foco") as MeshInstance3D
 				var mat_b: StandardMaterial3D = foco.material_override as StandardMaterial3D if foco else null
-				if luz and mat_b:
+				if mat_b:
 					_bombillos.append({
-						"luz": luz,
+						"luz": null,
 						"mat": mat_b,
 						"pos": b_nodo.position,
 						"encendido": true
@@ -76,6 +78,9 @@ func _enlazar_nodos_escena():
 		_mat_tubo_central = tubo.material_override as StandardMaterial3D
 
 	_luz_tenue_mesa = get_node_or_null("LuzTenueMesa") as OmniLight3D
+	if _luz_tenue_mesa:
+		_luz_tenue_mesa.queue_free()
+		_luz_tenue_mesa = null
 	_cono_luz_central = get_node_or_null("ConoLuzCentral") as SpotLight3D
 	_malla_cono_luz = get_node_or_null("MallaConoLuz") as MeshInstance3D
 
@@ -254,7 +259,8 @@ func establecer_fase_iluminacion(fase: int, world_env: WorldEnvironment = null, 
 		if estaba and not debe_estar and con_explosion:
 			_lanzar_chispazo_bombillo(b["pos"], luz, mat_b)
 		else:
-			luz.light_energy = 0.6 if debe_estar else 0.0
+			if is_instance_valid(luz):
+				luz.light_energy = 0.6 if debe_estar else 0.0
 			mat_b.emission_energy_multiplier = 2.4 if debe_estar else 0.0
 			mat_b.albedo_color = Color(1.0, 0.96, 0.84) if debe_estar else Color(0.22, 0.24, 0.26)
 		b["encendido"] = debe_estar
@@ -396,7 +402,8 @@ func _lanzar_chispazo_bombillo(pos: Vector3, luz: OmniLight3D, mat_b: StandardMa
 			add_child(asp)
 			asp.finished.connect(asp.queue_free)
 			asp.play()
-	luz.light_energy = 2.8
+	if is_instance_valid(luz):
+		luz.light_energy = 2.8
 	mat_b.emission_energy_multiplier = 4.0
 	var chispa := CPUParticles3D.new()
 	chispa.position = pos
