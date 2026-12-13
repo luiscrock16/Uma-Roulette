@@ -40,6 +40,7 @@ var _flash_pantalla: ColorRect = null
 
 var _lbl_info: Label = null
 var _lbl_fase: Label = null
+var _vfx_sprites_2d: Dictionary = {} # nombre_efecto -> AnimatedSprite2D
 
 var _personaje_idx: int = 0
 var _usar_lux_ref: bool = false
@@ -348,7 +349,41 @@ func _construir_vfx_finisher():
 	add_child(_particulas_brasas)
 
 func _construir_hud():
+	var capa_vfx := CanvasLayer.new()
+	capa_vfx.layer = 1
+	add_child(capa_vfx)
+
+	var mat_add := CanvasItemMaterial.new()
+	mat_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
+	var vp_size := Vector2(1280.0, 720.0)
+	var defs_vfx := [
+		{"nom": "Finisher_Intro", "fps": 8.0, "loop": true, "alpha": 0.85},
+		{"nom": "Finisher_Shot01_01", "fps": 10.0, "loop": true, "alpha": 0.90},
+		{"nom": "Finisher_Shot02_01", "fps": 9.0, "loop": false, "alpha": 0.95},
+		{"nom": "Finisher_Shot02_02", "fps": 10.0, "loop": false, "alpha": 0.95},
+		{"nom": "Finisher_Shot03_Boom01", "fps": 10.0, "loop": false, "alpha": 0.95},
+		{"nom": "Finisher_Shot03_Boom02", "fps": 10.0, "loop": false, "alpha": 0.95},
+		{"nom": "Finisher_Shot03_Boom03", "fps": 10.0, "loop": false, "alpha": 0.95},
+		{"nom": "Finisher_Outro", "fps": 9.0, "loop": false, "alpha": 0.92},
+	]
+	for d in defs_vfx:
+		var nom := str(d["nom"])
+		var sf := _cargar_sprite_frames_efecto(nom, float(d["fps"]), bool(d["loop"]))
+		if sf:
+			var spr := AnimatedSprite2D.new()
+			spr.name = "VFX_%s" % nom
+			spr.sprite_frames = sf
+			spr.material = mat_add
+			spr.position = vp_size * 0.5
+			spr.scale = Vector2(2.6, 2.6)
+			spr.modulate = Color(1.0, 1.0, 1.0, float(d["alpha"]))
+			spr.visible = false
+			capa_vfx.add_child(spr)
+			_vfx_sprites_2d[nom] = spr
+
 	var hud := CanvasLayer.new()
+	hud.layer = 2
 	add_child(hud)
 
 	_flash_pantalla = ColorRect.new()
@@ -483,6 +518,7 @@ func reproducir_finisher():
 	_rayo_grupo.visible = false
 	_particulas_brasas.emitting = false
 	_flash_pantalla.visible = false
+	_ocultar_todos_vfx_2d()
 	_reiniciar_planetas()
 
 	# Colocar el asteroide en primer plano con el personaje víctima en versión mini observando desde arriba
@@ -505,6 +541,8 @@ func reproducir_finisher():
 
 	# TOMA 1 (0.0s - 2.3s): Primer plano del rostro mirando sobre el asteroide donde está la mini víctima
 	_lbl_fase.text = "TOMA 1: Observando a la víctima mini sobre el asteroide"
+	_reproducir_vfx_2d("Finisher_Intro")
+	_reproducir_vfx_2d("Finisher_Shot01_01")
 	if not _camara_libre:
 		_camara.fov = 34.0
 		_camara.position = Vector3(0.04, 0.72, 1.38)
@@ -533,6 +571,10 @@ func reproducir_finisher():
 
 	# TOMA 3 (4.0s - 5.7s): Cambio de cámara a distancia del asteroide y carga inicial del rayo
 	_lbl_fase.text = "TOMA 3: Preparando el rayo a distancia del asteroide"
+	_ocultar_vfx_2d("Finisher_Intro")
+	_ocultar_vfx_2d("Finisher_Shot01_01")
+	_reproducir_vfx_2d("Finisher_Shot02_01")
+	_reproducir_vfx_2d("Finisher_Shot02_02")
 	_halo_cabeza.visible = false
 	_asteroide_principal.position = Vector3(0.0, 0.25, 6.5)
 	_asteroide_principal.scale = Vector3.ONE * 0.75
@@ -572,6 +614,8 @@ func reproducir_finisher():
 
 	# TOMA 4 (5.7s - 8.4s): Perspectiva lateral amplia con planetas en la trayectoria del láser
 	_lbl_fase.text = "TOMA 4a: Haz de apuntado atravesando los planetas"
+	_ocultar_vfx_2d("Finisher_Shot02_01")
+	_ocultar_vfx_2d("Finisher_Shot02_02")
 	_destello_cruz.visible = false
 	_eclipse_grupo.visible = false
 	_asteroide_principal.visible = false
@@ -598,6 +642,9 @@ func reproducir_finisher():
 
 	# TOMA 4b: Explosión del rayo cósmico y destrucción secuencial de los planetas
 	_lbl_fase.text = "TOMA 4b: Descarga cósmica destruyendo planetas"
+	_reproducir_vfx_2d("Finisher_Shot03_Boom01")
+	_reproducir_vfx_2d("Finisher_Shot03_Boom02")
+	_reproducir_vfx_2d("Finisher_Shot03_Boom03")
 	_rayo_guia.visible = false
 	_rayo_grupo.visible = true
 	_rayo_grupo.position = origen_rayo
@@ -631,6 +678,10 @@ func reproducir_finisher():
 
 	# TOMA 4c: Destello final naranja y dispersión
 	_lbl_fase.text = "TOMA 4c: Estallido cósmico final"
+	_ocultar_vfx_2d("Finisher_Shot03_Boom01")
+	_ocultar_vfx_2d("Finisher_Shot03_Boom02")
+	_ocultar_vfx_2d("Finisher_Shot03_Boom03")
+	_reproducir_vfx_2d("Finisher_Outro")
 	_flash_pantalla.visible = true
 	_flash_pantalla.color = Color(1.0, 0.42, 0.08, 0.0)
 	var tw_fl := create_tween()
@@ -640,7 +691,53 @@ func reproducir_finisher():
 	if mi_seq != _seq_id: return
 	_flash_pantalla.visible = false
 	_rayo_grupo.visible = false
+	_ocultar_todos_vfx_2d()
 	_lbl_fase.text = "FINISHER COMPLETADO (ESPACIO para repetir)"
+
+func _cargar_sprite_frames_efecto(nombre_efecto: String, fps: float, loop: bool) -> SpriteFrames:
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.set_animation_speed("default", fps)
+		sf.set_animation_loop("default", loop)
+	var base_dir := "res://assets/test_finisher/finisher_assets/%s" % nombre_efecto
+	var count := 0
+	for i in range(1, 30):
+		var ruta := "%s/%s_frame_%02d.png" % [base_dir, nombre_efecto, i]
+		var tex: Texture2D = null
+		if ResourceLoader.exists(ruta):
+			tex = load(ruta) as Texture2D
+		else:
+			var abs_p := ProjectSettings.globalize_path(ruta)
+			if FileAccess.file_exists(abs_p):
+				var img := Image.load_from_file(abs_p)
+				if img:
+					tex = ImageTexture.create_from_image(img)
+		if tex:
+			sf.add_frame("default", tex)
+			count += 1
+		else:
+			if i > 1:
+				break
+	return sf if count > 0 else null
+
+func _reproducir_vfx_2d(nombre_efecto: String):
+	var spr: AnimatedSprite2D = _vfx_sprites_2d.get(nombre_efecto)
+	if is_instance_valid(spr):
+		spr.visible = true
+		spr.frame = 0
+		spr.play("default")
+
+func _ocultar_vfx_2d(nombre_efecto: String):
+	var spr: AnimatedSprite2D = _vfx_sprites_2d.get(nombre_efecto)
+	if is_instance_valid(spr):
+		spr.stop()
+		spr.visible = false
+
+func _ocultar_todos_vfx_2d():
+	for spr in _vfx_sprites_2d.values():
+		if is_instance_valid(spr):
+			spr.stop()
+			spr.visible = false
 
 func _destruir_planeta_con_retardo(p: Dictionary, retardo: float, mi_seq: int):
 	await get_tree().create_timer(retardo).timeout
