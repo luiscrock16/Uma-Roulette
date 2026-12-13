@@ -39,7 +39,7 @@ var mesas: Dictionary = {}
 # Datos de la partida activa al cambiar a mesa_ruleta.tscn
 var partida_actual: Dictionary = {}
 var despertar_desde_secuestro: bool = false
-var modo_graficos_ligero: bool = true
+var modo_graficos_ligero: bool = false
 var _jugadores_cargados: Dictionary = {}
 var _jugadores_esperados_carga: Array[int] = []
 var _todos_cargaron_ya: bool = false
