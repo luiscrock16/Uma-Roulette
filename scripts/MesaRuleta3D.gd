@@ -2262,68 +2262,78 @@ func rpc_ejecutar_disparo(pid_tirador: int, pid_portador: int, pid_objetivo: int
 	var rot_orig_port: float = float(posiciones_asientos.get(pid_portador, {}).get("rot_y", 0.0))
 	var rot_orig_obj: float = float(posiciones_asientos.get(pid_objetivo, {}).get("rot_y", 0.0))
 
-	# 1. El portador toma el arma a la altura de sus manos y se gira hacia el objetivo; el objetivo voltea a verlo
-	if pid_portador != mi_id_asiento and av_port and is_instance_valid(av_port):
-		av_port.establecer_animacion("sentado_apuntar")
-		var dir_t := (pos_obj - pos_port) if pid_portador != pid_objetivo else Vector3(-pos_port.x, 0, -pos_port.z)
-		var ang_port := atan2(dir_t.x, dir_t.z)
-		var tw_g := create_tween().set_parallel(true)
-		tw_g.tween_property(av_port.modelo_raiz, "rotation:y", ang_port, 0.55).set_trans(Tween.TRANS_SINE)
-		var dir_hor := Vector3(dir_t.x, 0, dir_t.z).normalized()
-		var pos_manos := pos_port + dir_hor * 0.34 + Vector3(0, 0.36, 0)
-		tw_g.tween_property(pivote_arma, "rotation:y", ang_port, 0.55).set_trans(Tween.TRANS_SINE)
-		tw_g.tween_property(pivote_arma, "position", pos_manos, 0.55).set_trans(Tween.TRANS_SINE)
-
-		if pid_objetivo != mi_id_asiento and pid_objetivo != pid_portador and av_obj and is_instance_valid(av_obj):
-			var dir_o := pos_port - pos_obj
-			var ang_obj := atan2(dir_o.x, dir_o.z)
-			tw_g.tween_property(av_obj.modelo_raiz, "rotation:y", ang_obj, 0.55).set_trans(Tween.TRANS_SINE)
-			av_obj.establecer_expresion("sorpresa")
-		await tw_g.finished
+	var es_finisher_spica := (escenario_actual == "SPICA" and not ejecutado_pyke and not bloqueado_herradura and carga == "CARGADA" and vidas_restantes <= 0 and pid_portador != pid_objetivo)
+	if es_finisher_spica:
+		await _animar_finisher_spica(pid_portador, pid_objetivo, av_port, av_obj, pos_port, pos_obj)
+		var anillo_p = pivote_arma.get_node_or_null("AnilloPresionArma")
+		if anillo_p:
+			anillo_p.queue_free()
+		lbl_sub_top.text = ""
 	else:
-		# El jugador local toma la escopeta a la altura de sus manos (debajo de la cámara) para disparar a un rival
-		var dir_l := (pos_obj - pos_port)
-		var ang_l := atan2(dir_l.x, dir_l.z)
-		var dir_hor_l := Vector3(dir_l.x, 0, dir_l.z).normalized()
-		var pos_fp := pos_port + dir_hor_l * 0.56 + Vector3(0, 0.48, 0)
-		var tw_l := create_tween().set_parallel(true)
-		tw_l.tween_property(pivote_arma, "position", pos_fp, 0.55).set_trans(Tween.TRANS_SINE)
-		tw_l.tween_property(pivote_arma, "rotation:y", ang_l, 0.55).set_trans(Tween.TRANS_SINE)
-		if pid_objetivo != mi_id_asiento and av_obj and is_instance_valid(av_obj):
-			var dir_o := pos_port - pos_obj
-			tw_l.tween_property(av_obj.modelo_raiz, "rotation:y", atan2(dir_o.x, dir_o.z), 0.55).set_trans(Tween.TRANS_SINE)
-			av_obj.establecer_expresion("impacto")
-		await tw_l.finished
+		# 1. El portador toma el arma a la altura de sus manos y se gira hacia el objetivo; el objetivo voltea a verlo
+		if pid_portador != mi_id_asiento and av_port and is_instance_valid(av_port):
+			av_port.establecer_animacion("sentado_apuntar")
+			var dir_t := (pos_obj - pos_port) if pid_portador != pid_objetivo else Vector3(-pos_port.x, 0, -pos_port.z)
+			var ang_port := atan2(dir_t.x, dir_t.z)
+			var tw_g := create_tween().set_parallel(true)
+			tw_g.tween_property(av_port.modelo_raiz, "rotation:y", ang_port, 0.55).set_trans(Tween.TRANS_SINE)
+			var dir_hor := Vector3(dir_t.x, 0, dir_t.z).normalized()
+			var pos_manos := pos_port + dir_hor * 0.34 + Vector3(0, 0.36, 0)
+			tw_g.tween_property(pivote_arma, "rotation:y", ang_port, 0.55).set_trans(Tween.TRANS_SINE)
+			tw_g.tween_property(pivote_arma, "position", pos_manos, 0.55).set_trans(Tween.TRANS_SINE)
 
-	# 2. Pausa de tensión (total 3-5s): enfoca al portador si te disparan, y vibra leve tanto para el objetivo como para quien dispara
-	var espera_tension := maxf(2.4, tiempo_tension - 0.55)
-	if pid_objetivo == mi_id_asiento:
-		if pid_portador != mi_id_asiento:
-			await _enfocar_camara_hacia(pid_portador)
-			await _vibrar_camara_tension(maxf(1.5, espera_tension - 0.35))
+			if pid_objetivo != mi_id_asiento and pid_objetivo != pid_portador and av_obj and is_instance_valid(av_obj):
+				var dir_o := pos_port - pos_obj
+				var ang_obj := atan2(dir_o.x, dir_o.z)
+				tw_g.tween_property(av_obj.modelo_raiz, "rotation:y", ang_obj, 0.55).set_trans(Tween.TRANS_SINE)
+				av_obj.establecer_expresion("sorpresa")
+			await tw_g.finished
 		else:
-			await _vibrar_camara_tension(espera_tension)
-	elif pid_tirador == mi_id_asiento:
-		if pid_objetivo != mi_id_asiento:
-			await _enfocar_camara_hacia(pid_objetivo)
-			await _vibrar_camara_tension(maxf(1.5, espera_tension - 0.35))
+			# El jugador local toma la escopeta a la altura de sus manos (debajo de la cámara) para disparar a un rival
+			var dir_l := (pos_obj - pos_port)
+			var ang_l := atan2(dir_l.x, dir_l.z)
+			var dir_hor_l := Vector3(dir_l.x, 0, dir_l.z).normalized()
+			var pos_fp := pos_port + dir_hor_l * 0.56 + Vector3(0, 0.48, 0)
+			var tw_l := create_tween().set_parallel(true)
+			tw_l.tween_property(pivote_arma, "position", pos_fp, 0.55).set_trans(Tween.TRANS_SINE)
+			tw_l.tween_property(pivote_arma, "rotation:y", ang_l, 0.55).set_trans(Tween.TRANS_SINE)
+			if pid_objetivo != mi_id_asiento and av_obj and is_instance_valid(av_obj):
+				var dir_o := pos_port - pos_obj
+				tw_l.tween_property(av_obj.modelo_raiz, "rotation:y", atan2(dir_o.x, dir_o.z), 0.55).set_trans(Tween.TRANS_SINE)
+				av_obj.establecer_expresion("impacto")
+			await tw_l.finished
+
+		# 2. Pausa de tensión (total 3-5s): enfoca al portador si te disparan, y vibra leve tanto para el objetivo como para quien dispara
+		var espera_tension := maxf(2.4, tiempo_tension - 0.55)
+		if pid_objetivo == mi_id_asiento:
+			if pid_portador != mi_id_asiento:
+				await _enfocar_camara_hacia(pid_portador)
+				await _vibrar_camara_tension(maxf(1.5, espera_tension - 0.35))
+			else:
+				await _vibrar_camara_tension(espera_tension)
+		elif pid_tirador == mi_id_asiento:
+			if pid_objetivo != mi_id_asiento:
+				await _enfocar_camara_hacia(pid_objetivo)
+				await _vibrar_camara_tension(maxf(1.5, espera_tension - 0.35))
+			else:
+				await _vibrar_camara_tension(espera_tension)
 		else:
-			await _vibrar_camara_tension(espera_tension)
-	else:
-		await get_tree().create_timer(espera_tension).timeout
+			await get_tree().create_timer(espera_tension).timeout
 
-	var anillo_p = pivote_arma.get_node_or_null("AnilloPresionArma")
-	if anillo_p:
-		anillo_p.queue_free()
+		var anillo_p = pivote_arma.get_node_or_null("AnilloPresionArma")
+		if anillo_p:
+			anillo_p.queue_free()
 
-	# 3. Retroceso del arma al apretar el gatillo
-	var y_base_arma := pivote_arma.position.y
-	var tw_rec = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw_rec.tween_property(pivote_arma, "position:y", y_base_arma + 0.08, 0.07)
-	tw_rec.tween_property(pivote_arma, "position:y", y_base_arma, 0.18)
+		# 3. Retroceso del arma al apretar el gatillo
+		var y_base_arma := pivote_arma.position.y
+		var tw_rec = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw_rec.tween_property(pivote_arma, "position:y", y_base_arma + 0.08, 0.07)
+		tw_rec.tween_property(pivote_arma, "position:y", y_base_arma, 0.18)
 
-	lbl_sub_top.text = ""
-	if carga == "NO_CARGADA":
+		lbl_sub_top.text = ""
+	if es_finisher_spica:
+		pass
+	elif carga == "NO_CARGADA":
 		_reproducir_sfx("disparo_vacio", 0.94, 1.06, -5.0)
 		_lanzar_humo_vacio()
 		await get_tree().create_timer(0.65).timeout
@@ -2459,6 +2469,172 @@ func rpc_ejecutar_disparo(pid_tirador: int, pid_portador: int, pid_objetivo: int
 		return
 
 	_preparar_turno_actual()
+
+func _exit_tree():
+	Engine.time_scale = 1.0
+
+func _animar_finisher_spica(pid_portador: int, pid_objetivo: int, av_port: Node3D, av_obj: Node3D, pos_port: Vector3, pos_obj: Vector3):
+	var cam_pos_ini := camara.position
+	var cam_fov_ini := camara.fov
+	var dir_ej_a_vic := (pos_obj - pos_port).normalized()
+	var dir_a_centro := (-pos_port).normalized()
+	var lado_ej := Vector3(-dir_ej_a_vic.z, 0.0, dir_ej_a_vic.x)
+	var yaw_hacia_vic := atan2(dir_ej_a_vic.x, dir_ej_a_vic.z)
+
+	# 1. Primer plano en el ejecutor tomando la escopeta (si no es el jugador local)
+	var pos_escopeta_ej := pos_port + dir_ej_a_vic * 0.56 + Vector3(0.0, 0.45, 0.0)
+	if av_port and is_instance_valid(av_port) and pid_portador != mi_id_asiento:
+		av_port.establecer_animacion("sentado_apuntar")
+		av_port.establecer_expresion("seria")
+		av_port.modelo_raiz.rotation.y = yaw_hacia_vic
+	var tw_toma := create_tween().set_parallel(true)
+	tw_toma.tween_property(pivote_arma, "position", pos_escopeta_ej, 0.50).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw_toma.tween_property(pivote_arma, "rotation:y", yaw_hacia_vic, 0.50).set_trans(Tween.TRANS_SINE)
+
+	if not modo_espectador and pid_portador != mi_id_asiento:
+		camara.fov = 40.0
+		camara.position = pos_port + dir_a_centro * 1.15 + lado_ej * 0.35 + Vector3(0.0, 0.72, 0.0)
+		camara.look_at(pos_port + Vector3(0.0, 0.62, 0.0), Vector3.UP)
+	await get_tree().create_timer(0.95).timeout
+
+	# 2. Apuntado con emoción -> feliz y carga de brillo amarillo en el cañón
+	if av_port and is_instance_valid(av_port) and pid_portador != mi_id_asiento:
+		av_port.establecer_expresion("emocionada")
+
+	var pos_boca := pos_escopeta_ej + dir_ej_a_vic * 0.74 + Vector3(0.0, 0.04, 0.0)
+	var esfera_carga := MeshInstance3D.new()
+	var sp_c := SphereMesh.new()
+	sp_c.radius = 0.09
+	sp_c.height = 0.18
+	esfera_carga.mesh = sp_c
+	var mat_carga := StandardMaterial3D.new()
+	mat_carga.albedo_color = Color(1.0, 0.90, 0.25)
+	mat_carga.emission_enabled = true
+	mat_carga.emission = Color(1.0, 0.86, 0.18)
+	mat_carga.emission_energy_multiplier = 0.6
+	mat_carga.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	esfera_carga.material_override = mat_carga
+	esfera_carga.position = pos_boca
+	esfera_carga.scale = Vector3.ONE * 0.15
+	contenedor_particulas.add_child(esfera_carga)
+
+	var tw_c := create_tween().set_parallel(true)
+	tw_c.tween_property(esfera_carga, "scale", Vector3.ONE * 1.35, 1.25).set_trans(Tween.TRANS_CUBIC)
+	tw_c.tween_property(mat_carga, "emission_energy_multiplier", 4.5, 1.25)
+
+	if not modo_espectador and pid_portador != mi_id_asiento:
+		camara.fov = 44.0
+		camara.position = pos_port - dir_ej_a_vic * 0.55 + lado_ej * 0.65 + Vector3(0.0, 0.85, 0.0)
+		camara.look_at(pos_obj + Vector3(0.0, 0.58, 0.0), Vector3.UP)
+
+	await get_tree().create_timer(0.60).timeout
+	if av_port and is_instance_valid(av_port) and pid_portador != mi_id_asiento:
+		av_port.establecer_expresion("feliz")
+	if av_obj and is_instance_valid(av_obj) and pid_objetivo != mi_id_asiento:
+		av_obj.establecer_animacion("sentado_gesto_negar_x")
+		av_obj.establecer_expresion("sorpresa")
+	await get_tree().create_timer(0.70).timeout
+
+	# 3. Disparo: shake + partículas en cañón, cámara lenta y órbita alrededor de la bala en un punto del recorrido
+	_reproducir_sfx("disparo_cargado", 0.92, 1.04, -15.0)
+	_lanzar_particulas_disparo("CARGADA", pid_objetivo)
+	var bala := MeshInstance3D.new()
+	var sp_b := SphereMesh.new()
+	sp_b.radius = 0.065
+	sp_b.height = 0.13
+	bala.mesh = sp_b
+	bala.material_override = mat_carga
+	bala.position = pos_boca
+	contenedor_particulas.add_child(bala)
+	esfera_carga.queue_free()
+
+	Engine.time_scale = 0.25
+	var pos_impacto := pos_obj + Vector3(0.0, 0.62, 0.0)
+	var pos_parada_bala := pos_boca.lerp(pos_impacto, 0.55)
+
+	if not modo_espectador:
+		var tw_sh_out := create_tween()
+		tw_sh_out.tween_method(func(_t: float):
+			camara.h_offset = randf_range(-0.025, 0.025)
+			camara.v_offset = randf_range(-0.025, 0.025)
+		, 0.0, 1.0, 0.08)
+		tw_sh_out.tween_callback(func():
+			camara.h_offset = 0.0
+			camara.v_offset = 0.0
+		)
+
+	var tw_bala_mid := create_tween()
+	tw_bala_mid.tween_property(bala, "position", pos_parada_bala, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	if not modo_espectador:
+		camara.fov = 36.0
+		var ang_ini := atan2(lado_ej.x, lado_ej.z)
+		var tw_orb := create_tween()
+		tw_orb.tween_method(func(ang: float):
+			var p_cam := pos_parada_bala + Vector3(sin(ang) * 0.65, 0.14, cos(ang) * 0.65)
+			camara.position = p_cam
+			camara.look_at(pos_parada_bala, Vector3.UP)
+		, ang_ini, ang_ini + PI * 1.15, 0.55).set_trans(Tween.TRANS_SINE)
+		await tw_orb.finished
+	else:
+		await tw_bala_mid.finished
+
+	# 4. Primer plano del objetivo preparándose para el impacto
+	if av_obj and is_instance_valid(av_obj) and pid_objetivo != mi_id_asiento:
+		av_obj.establecer_animacion("sentado_cadenas_atado")
+		av_obj.establecer_expresion("impacto")
+		if not modo_espectador:
+			camara.fov = 36.0
+			camara.position = pos_obj - dir_ej_a_vic * 1.15 + lado_ej * 0.28 + Vector3(0.0, 0.72, 0.0)
+			camara.look_at(pos_obj + Vector3(0.0, 0.60, 0.0), Vector3.UP)
+		await get_tree().create_timer(0.25).timeout
+
+	var tw_bala_imp := create_tween()
+	tw_bala_imp.tween_property(bala, "position", pos_impacto, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw_bala_imp.finished
+	bala.queue_free()
+
+	# 5. Impacto a velocidad normal: partículas + shake, T-Pose aturdida en el suelo sin encogerse
+	Engine.time_scale = 1.0
+	if pid_objetivo == mi_id_asiento:
+		camara.position = cam_pos_ini
+		camara.fov = cam_fov_ini
+		_aplicar_rotacion_camara()
+		await _efecto_flashazo_impacto_local()
+	else:
+		var pos_detras_silla := Vector3(pos_obj.x + dir_ej_a_vic.x * 1.35, 0.0, pos_obj.z + dir_ej_a_vic.z * 1.35)
+		if av_obj and is_instance_valid(av_obj):
+			av_obj.establecer_sentado(false)
+			av_obj.establecer_animacion("t_pose")
+			av_obj.establecer_expresion("aturdida")
+			av_obj.scale = Vector3.ONE
+			var tw_fly := create_tween().set_parallel(true)
+			tw_fly.tween_property(av_obj, "position:x", pos_detras_silla.x, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw_fly.tween_property(av_obj, "position:z", pos_detras_silla.z, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw_fly.tween_property(av_obj, "rotation_degrees:x", -16.0, 0.50)
+			var tw_arc := create_tween()
+			tw_arc.tween_property(av_obj, "position:y", pos_obj.y + 0.45, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw_arc.tween_property(av_obj, "position:y", 0.0, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+		if not modo_espectador:
+			camara.fov = 58.0
+			camara.position = pos_obj - dir_ej_a_vic * 2.1 + lado_ej * 1.35 + Vector3(0.0, 1.35, 0.0)
+			camara.look_at(pos_detras_silla + Vector3(0.0, 0.55, 0.0), Vector3.UP)
+			var tw_sh := create_tween()
+			tw_sh.tween_method(func(_t: float):
+				camara.h_offset = randf_range(-0.04, 0.04)
+				camara.v_offset = randf_range(-0.04, 0.04)
+			, 0.0, 1.0, 0.40)
+			tw_sh.tween_callback(func():
+				camara.h_offset = 0.0
+				camara.v_offset = 0.0
+			)
+		await get_tree().create_timer(1.1).timeout
+
+		if not modo_espectador:
+			camara.position = cam_pos_ini
+			camara.fov = cam_fov_ini
+			_aplicar_rotacion_camara()
 
 func _animar_eliminacion_t_pose_vuelo(av_obj: Node3D, pos_port: Vector3, pos_obj: Vector3):
 	av_obj.establecer_animacion("t_pose")

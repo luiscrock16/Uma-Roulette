@@ -422,18 +422,33 @@ func detonar_finisher():
 	esfera_carga.queue_free()
 
 	Engine.time_scale = 0.25
-	var pos_centro_bala := Vector3(0.0, 1.38, 0.0)
+	var pos_impacto := pos_vic + Vector3(0.0, 0.62, 0.0)
+	var pos_parada_bala := pos_boca.lerp(pos_impacto, 0.55)
+
+	# Shake + partículas de salida en la boca del cañón
+	_lanzar_particulas_punto(pos_boca, Color(1.0, 0.90, 0.30), 20)
+	if not _camara_libre:
+		var tw_sh_out := create_tween()
+		tw_sh_out.tween_method(func(_t: float):
+			_camara.h_offset = randf_range(-0.025, 0.025)
+			_camara.v_offset = randf_range(-0.025, 0.025)
+		, 0.0, 1.0, 0.08)
+		tw_sh_out.tween_callback(func():
+			_camara.h_offset = 0.0
+			_camara.v_offset = 0.0
+		)
+
 	var tw_bala_centro := create_tween()
-	tw_bala_centro.tween_property(bala, "position", pos_centro_bala, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw_bala_centro.tween_property(bala, "position", pos_parada_bala, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	if not _camara_libre:
 		_camara.fov = 36.0
 		var ang_ini := atan2(lado_ej.x, lado_ej.z)
 		var tw_orb := create_tween()
 		tw_orb.tween_method(func(ang: float):
-			var p_cam := pos_centro_bala + Vector3(sin(ang) * 0.65, 0.14, cos(ang) * 0.65)
+			var p_cam := pos_parada_bala + Vector3(sin(ang) * 0.65, 0.14, cos(ang) * 0.65)
 			_camara.position = p_cam
-			_camara.look_at(pos_centro_bala, Vector3.UP)
+			_camara.look_at(pos_parada_bala, Vector3.UP)
 		, ang_ini, ang_ini + PI * 1.15, 0.55).set_trans(Tween.TRANS_SINE)
 		await tw_orb.finished
 	else:
@@ -456,7 +471,6 @@ func detonar_finisher():
 		Engine.time_scale = 1.0
 		return
 
-	var pos_impacto := pos_vic + Vector3(0.0, 0.62, 0.0)
 	var tw_bala_imp := create_tween()
 	tw_bala_imp.tween_property(bala, "position", pos_impacto, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await tw_bala_imp.finished
@@ -465,8 +479,9 @@ func detonar_finisher():
 		return
 	bala.queue_free()
 
-	# FASE 4: Impacto -> vuelve a velocidad normal, víctima en T-Pose aturdida y cae al suelo detrás de su silla
+	# FASE 4: Impacto -> vuelve a velocidad normal, partículas + shake, víctima en T-Pose aturdida en el suelo
 	Engine.time_scale = 1.0
+	_lanzar_particulas_punto(pos_impacto, Color(1.0, 0.65, 0.18), 32)
 	_lbl_estado.text = "FINISHER 4/5: ¡Impacto! T-Pose aturdido en el suelo..."
 	_flash_pantalla.visible = true
 	_flash_pantalla.color = Color(1.0, 0.92, 0.62, 0.80)
@@ -527,3 +542,24 @@ func detonar_finisher():
 	if mi_seq != _seq_id: return
 	_reproduciendo = false
 	_lbl_estado.text = "Secuencia finalizada (víctima atrás en T-Pose). [R] Restaurar | [ESPACIO] Repetir"
+
+func _lanzar_particulas_punto(pos: Vector3, col: Color, cant: int):
+	var p := CPUParticles3D.new()
+	p.position = pos
+	p.amount = cant
+	p.lifetime = 0.45
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.spread = 180.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 5.2
+	var sm := SphereMesh.new()
+	sm.radius = 0.032
+	sm.height = 0.064
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.material = mat
+	p.mesh = sm
+	_contenedor_vfx.add_child(p)
+	p.emitting = true
