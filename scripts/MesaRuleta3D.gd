@@ -2228,6 +2228,7 @@ func _procesar_disparo_host(pid_tirador: int, pid_objetivo: int):
 		ejecutado_pyke = true
 		vidas_tras_impacto = 0
 	var aviso_pyke_agua := (escenario_actual == "AGUAS_TURBIAS" and not ejecutado_pyke and vidas_antes > 3 and vidas_tras_impacto == 3)
+	var fijacion_pyke_agua := (escenario_actual == "AGUAS_TURBIAS" and not ejecutado_pyke and not aviso_pyke_agua and vidas_antes > 2 and vidas_tras_impacto == 2)
 	estado_jugadores[pid_objetivo]["vidas"] = vidas_tras_impacto
 
 	var conserva_turno = (carga == "NO_CARGADA" and pid_tirador == pid_objetivo)
@@ -2237,25 +2238,21 @@ func _procesar_disparo_host(pid_tirador: int, pid_objetivo: int):
 	var pid_portador := _elegir_portador_arma(pid_tirador, pid_objetivo)
 	var tiempo_tension := randf_range(3.0, 5.0)
 	if multiplayer.has_multiplayer_peer():
-		rpc_ejecutar_disparo.rpc(pid_tirador, pid_portador, pid_objetivo, carga, dano, vidas_tras_impacto, conserva_turno, idx_turno, tiempo_tension, bloqueado_herradura, ejecutado_pyke, aviso_pyke_agua)
+		rpc_ejecutar_disparo.rpc(pid_tirador, pid_portador, pid_objetivo, carga, dano, vidas_tras_impacto, conserva_turno, idx_turno, tiempo_tension, bloqueado_herradura, ejecutado_pyke, aviso_pyke_agua, fijacion_pyke_agua)
 	else:
-		rpc_ejecutar_disparo(pid_tirador, pid_portador, pid_objetivo, carga, dano, vidas_tras_impacto, conserva_turno, idx_turno, tiempo_tension, bloqueado_herradura, ejecutado_pyke, aviso_pyke_agua)
+		rpc_ejecutar_disparo(pid_tirador, pid_portador, pid_objetivo, carga, dano, vidas_tras_impacto, conserva_turno, idx_turno, tiempo_tension, bloqueado_herradura, ejecutado_pyke, aviso_pyke_agua, fijacion_pyke_agua)
 
 @rpc("call_local", "reliable")
-func rpc_ejecutar_disparo(pid_tirador: int, pid_portador: int, pid_objetivo: int, carga: String, dano: int, vidas_restantes: int, conserva_turno: bool, nuevo_idx_turno: int, tiempo_tension: float = 3.8, bloqueado_herradura: bool = false, ejecutado_pyke: bool = false, aviso_pyke_agua: bool = false):
+func rpc_ejecutar_disparo(pid_tirador: int, pid_portador: int, pid_objetivo: int, carga: String, dano: int, vidas_restantes: int, conserva_turno: bool, nuevo_idx_turno: int, tiempo_tension: float = 3.8, bloqueado_herradura: bool = false, ejecutado_pyke: bool = false, aviso_pyke_agua: bool = false, fijacion_pyke_agua: bool = false):
 	esperando_animacion = true
 	_tiempo_turno_restante = -1.0
-	if pid_objetivo == mi_id_asiento or pid_tirador == mi_id_asiento or aviso_pyke_agua or ejecutado_pyke:
+	if pid_objetivo == mi_id_asiento or pid_tirador == mi_id_asiento or aviso_pyke_agua or fijacion_pyke_agua or ejecutado_pyke:
 		camara_bloqueada_disparo = true
 	_limpiar_seleccion_actual()
 	for lbl in labels_objetivo_avatar.values():
 		if is_instance_valid(lbl): lbl.visible = false
 	_limpiar_texto_inferior()
 	idx_turno = nuevo_idx_turno
-	var vidas_antes_local := int(estado_jugadores[pid_objetivo]["vidas"])
-	var fijacion_pyke_agua := (escenario_actual == "AGUAS_TURBIAS" and not ejecutado_pyke and not aviso_pyke_agua and vidas_antes_local > 2 and vidas_restantes == 2)
-	if fijacion_pyke_agua:
-		camara_bloqueada_disparo = true
 	# Si será ejecutado por Pyke, mostrar primero 1 vida restante tras el disparo durante la tensión previa
 	estado_jugadores[pid_objetivo]["vidas"] = 1 if ejecutado_pyke else vidas_restantes
 
@@ -2486,6 +2483,8 @@ func rpc_ejecutar_disparo(pid_tirador: int, pid_portador: int, pid_objetivo: int
 		if av_gan and is_instance_valid(av_gan):
 			av_gan.animar_victoria()
 		if escenario_actual == "AGUAS_TURBIAS" and habitacion_spica and habitacion_spica.has_method("animar_victoria_pyke"):
+			# Esperar brevemente para que el último jugador ejecutado termine de asentarse en modo espectador
+			await get_tree().create_timer(2.2).timeout
 			var pos_gan: Vector3 = posiciones_asientos.get(id_gan, {}).get("pos", Vector3.ZERO)
 			await habitacion_spica.animar_victoria_pyke(pos_gan, avatares, posiciones_asientos, mi_id_asiento, cb_enfocar_pyke)
 		lbl_ganador.text = "GANADORA: %s" % estado_jugadores[id_gan]["nombre"].to_upper()

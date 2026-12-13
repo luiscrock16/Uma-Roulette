@@ -643,11 +643,24 @@ func animar_ejecucion_pyke(
 	_pyke_3d.visible = false
 	_configurar_superficies_pyke(false, false)
 
-	# 2. Todos voltean hacia la víctima mientras suena W_SFX_1 y aparece la marca X abisal
+	# 2. Todos voltean hacia la víctima mientras suena W_SFX_1 y aparece la marca X abisal; la víctima mira a los lados
 	var asp_w1 := _reproducir_sfx_muelle("res://assets/sfx/Pyke_Original_W_SFX_1.ogg", -2.5)
 	_girar_jugadores_hacia(avatares, posiciones_asientos, mi_id_asiento, pos_objetivo, 0.42, pid_objetivo, on_enfocar_punto)
 	if av_objetivo and is_instance_valid(av_objetivo) and av_objetivo.has_method("establecer_expresion"):
 		av_objetivo.establecer_expresion("impacto")
+	var nodo_mod_vic: Node3D = av_objetivo.get_node_or_null("ModeloRaiz") if (av_objetivo and is_instance_valid(av_objetivo)) else null
+	if nodo_mod_vic:
+		var ry0 := nodo_mod_vic.rotation.y
+		var tw_look := create_tween()
+		tw_look.tween_property(nodo_mod_vic, "rotation:y", ry0 + 0.68, 0.42).set_trans(Tween.TRANS_SINE)
+		tw_look.tween_property(nodo_mod_vic, "rotation:y", ry0 - 0.68, 0.56).set_trans(Tween.TRANS_SINE)
+		tw_look.tween_property(nodo_mod_vic, "rotation:y", ry0, 0.36).set_trans(Tween.TRANS_SINE)
+	elif es_victima_local and camara_local:
+		var cy0 := camara_local.rotation.y
+		var tw_cam_look := create_tween()
+		tw_cam_look.tween_property(camara_local, "rotation:y", cy0 + 0.50, 0.42).set_trans(Tween.TRANS_SINE)
+		tw_cam_look.tween_property(camara_local, "rotation:y", cy0 - 0.50, 0.56).set_trans(Tween.TRANS_SINE)
+		tw_cam_look.tween_property(camara_local, "rotation:y", cy0, 0.36).set_trans(Tween.TRANS_SINE)
 	if asp_w1 and asp_w1.stream:
 		await get_tree().create_timer(clampf(asp_w1.stream.get_length(), 1.5, 4.5) * 0.65).timeout
 	else:
@@ -692,6 +705,13 @@ func animar_ejecucion_pyke(
 	await get_tree().create_timer(0.96).timeout
 
 	_reproducir_sfx_muelle("res://assets/sfx/pyke-sonido.mp3", 1.5)
+	# La víctima voltea hacia arriba justo cuando Pyke cae sobre ella con Spell4
+	if nodo_mod_vic and is_instance_valid(nodo_mod_vic):
+		var tw_up := create_tween()
+		tw_up.tween_property(nodo_mod_vic, "rotation:x", -0.58, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	elif es_victima_local and camara_local:
+		var tw_cam_up := create_tween()
+		tw_cam_up.tween_property(camara_local, "rotation:x", 0.72, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await _esperar_anim_pyke("Spell4", 1.15)
 
 	_reproducir_anim_pyke("Spell4_Hit_nomove", false, 1.2)
@@ -705,14 +725,131 @@ func animar_ejecucion_pyke(
 		if av_objetivo.has_method("establecer_animacion"):
 			av_objetivo.establecer_animacion("sentado_dano")
 		tw_drop.tween_property(av_objetivo, "position", pos_abajo, 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-	if es_victima_local and camara_local:
-		tw_drop.tween_property(camara_local, "position:y", -2.2, 0.65).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 
-	await get_tree().create_timer(0.75).timeout
-	if es_victima_local and on_activar_espectador.is_valid():
-		on_activar_espectador.call()
-	_pyke_3d.visible = false
+	if es_victima_local and camara_local:
+		var dir_afuera := Vector3(pos_objetivo.x, 0.0, pos_objetivo.z).normalized()
+		if dir_afuera.length() < 0.05:
+			dir_afuera = Vector3(0.0, 0.0, 1.0)
+		var y_cam_orig := camara_local.position.y
+
+		var capa_agua := CanvasLayer.new()
+		capa_agua.layer = 40
+		add_child(capa_agua)
+
+		var fondo_agua := ColorRect.new()
+		fondo_agua.set_anchors_preset(Control.PRESET_FULL_RECT)
+		fondo_agua.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fondo_agua.color = Color(0.02, 0.16, 0.21, 0.0)
+		capa_agua.add_child(fondo_agua)
+
+		var parpado_sup := ColorRect.new()
+		parpado_sup.anchor_left = 0.0
+		parpado_sup.anchor_right = 1.0
+		parpado_sup.anchor_top = 0.0
+		parpado_sup.anchor_bottom = 0.0
+		parpado_sup.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parpado_sup.color = Color(0.0, 0.0, 0.0, 1.0)
+		capa_agua.add_child(parpado_sup)
+
+		var parpado_inf := ColorRect.new()
+		parpado_inf.anchor_left = 0.0
+		parpado_inf.anchor_right = 1.0
+		parpado_inf.anchor_top = 1.0
+		parpado_inf.anchor_bottom = 1.0
+		parpado_inf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parpado_inf.color = Color(0.0, 0.0, 0.0, 1.0)
+		capa_agua.add_child(parpado_inf)
+
+		var burbujas_agua := CPUParticles3D.new()
+		burbujas_agua.amount = 75
+		burbujas_agua.lifetime = 1.4
+		burbujas_agua.preprocess = 0.25
+		burbujas_agua.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		burbujas_agua.emission_sphere_radius = 1.35
+		burbujas_agua.direction = Vector3(0, 1, 0)
+		burbujas_agua.spread = 28.0
+		burbujas_agua.gravity = Vector3(0, 2.6, 0)
+		burbujas_agua.initial_velocity_min = 0.85
+		burbujas_agua.initial_velocity_max = 2.35
+		var sm_b := SphereMesh.new()
+		sm_b.radius = 0.026
+		sm_b.height = 0.052
+		var mat_b := StandardMaterial3D.new()
+		mat_b.albedo_color = Color(0.68, 0.96, 1.0, 0.58)
+		mat_b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat_b.emission_enabled = true
+		mat_b.emission = Color(0.35, 0.85, 0.95) * 0.65
+		sm_b.material = mat_b
+		burbujas_agua.mesh = sm_b
+		cont_vfx.add_child(burbujas_agua)
+		burbujas_agua.global_position = camara_local.global_position + Vector3(0, -0.4, 0)
+		burbujas_agua.emitting = true
+
+		var pos_agua_ini := Vector3(pos_objetivo.x, 0.0, pos_objetivo.z) + dir_afuera * 0.45 + Vector3(0, -0.35, 0)
+		var tw_cam_in := create_tween().set_parallel(true)
+		tw_cam_in.tween_property(camara_local, "position", pos_agua_ini, 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw_cam_in.tween_property(fondo_agua, "color:a", 0.46, 0.48).set_trans(Tween.TRANS_CUBIC)
+		tw_cam_in.tween_method(func(_t: float):
+			if is_instance_valid(camara_local):
+				camara_local.look_at(Vector3(0.0, 0.85, 0.0), Vector3.UP)
+			if is_instance_valid(burbujas_agua):
+				burbujas_agua.global_position = camara_local.global_position + Vector3(0, -0.35, 0)
+		, 0.0, 1.0, 0.56)
+		await tw_cam_in.finished
+
+		_pyke_3d.visible = false
+		var pos_hund_ini := camara_local.position
+		var pos_hund_fin := Vector3(pos_objetivo.x, 0.0, pos_objetivo.z) + dir_afuera * 3.15 + Vector3(0, -4.15, 0)
+		var tw_sink := create_tween()
+		tw_sink.tween_method(func(t: float):
+			if is_instance_valid(camara_local):
+				camara_local.position = pos_hund_ini.lerp(pos_hund_fin, t)
+				camara_local.look_at(Vector3(0.0, 0.85, 0.0), Vector3.UP)
+			if is_instance_valid(burbujas_agua):
+				burbujas_agua.global_position = camara_local.global_position + Vector3(0, -0.45, 0)
+			if is_instance_valid(fondo_agua):
+				fondo_agua.color.a = lerpf(0.46, 0.62, t)
+		, 0.0, 1.0, 2.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await tw_sink.finished
+
+		# Cierre lento de ojos (parpadeo pesado + oscuridad total)
+		var tw_eyes := create_tween().set_parallel(true)
+		tw_eyes.tween_property(parpado_sup, "anchor_bottom", 0.30, 0.42).set_trans(Tween.TRANS_SINE)
+		tw_eyes.tween_property(parpado_inf, "anchor_top", 0.70, 0.42).set_trans(Tween.TRANS_SINE)
+		await tw_eyes.finished
+
+		var tw_flutter := create_tween().set_parallel(true)
+		tw_flutter.tween_property(parpado_sup, "anchor_bottom", 0.16, 0.22).set_trans(Tween.TRANS_SINE)
+		tw_flutter.tween_property(parpado_inf, "anchor_top", 0.84, 0.22).set_trans(Tween.TRANS_SINE)
+		await tw_flutter.finished
+
+		var tw_close := create_tween().set_parallel(true)
+		tw_close.tween_property(parpado_sup, "anchor_bottom", 0.52, 0.78).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw_close.tween_property(parpado_inf, "anchor_top", 0.48, 0.78).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		await tw_close.finished
+
+		if is_instance_valid(burbujas_agua):
+			burbujas_agua.emitting = false
+
+		if on_activar_espectador.is_valid():
+			on_activar_espectador.call()
+		else:
+			camara_local.position.y = y_cam_orig
+		fondo_agua.color.a = 0.0
+
+		await get_tree().create_timer(0.28).timeout
+		var tw_open := create_tween().set_parallel(true)
+		tw_open.tween_property(parpado_sup, "anchor_bottom", 0.0, 0.55).set_trans(Tween.TRANS_SINE)
+		tw_open.tween_property(parpado_inf, "anchor_top", 1.0, 0.55).set_trans(Tween.TRANS_SINE)
+		await tw_open.finished
+		capa_agua.queue_free()
+	else:
+		await get_tree().create_timer(0.75).timeout
+		_pyke_3d.visible = false
+
 	_restaurar_rot_jugadores(avatares, posiciones_asientos, mi_id_asiento, 0.42)
+	if nodo_mod_vic and is_instance_valid(nodo_mod_vic):
+		nodo_mod_vic.rotation.x = 0.0
 	cont_vfx.queue_free()
 	_pyke_en_ejecucion = false
 

@@ -675,6 +675,9 @@ func secuencia_ejecucion():
 	if mi_seq != _seq_id: return
 
 	_reproducir_sfx("res://assets/sfx/pyke-sonido.mp3", 1.5)
+	if is_instance_valid(av_vic) and av_vic.modelo_raiz:
+		var tw_up := create_tween()
+		tw_up.tween_property(av_vic.modelo_raiz, "rotation:x", -0.58, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	await _esperar_anim_pyke("Spell4", 1.15)
 	if mi_seq != _seq_id: return
