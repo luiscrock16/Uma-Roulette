@@ -11,7 +11,9 @@ const ESCENA_CHIBI = preload("res://escenas/personaje_chibi_3d.tscn")
 const SCRIPT_CHIBI_FULL = preload("res://scripts/PersonajeChibi3D_Full.gd")
 const ESCOPETA_DESTINO_SCRIPT = preload("res://scripts/EscopetaDestino3D.gd")
 const ESCENA_PYKE = preload("res://assets/extras/pyke.glb")
-const PYKE_VFX_SCRIPT = preload("res://scripts/PykeEjecucionVFX.gd")
+const ESCENA_VFX_GLB = preload("res://assets/models/pyke_ejecucion_vfx.glb")
+const SHADER_MARCA_X = preload("res://shaders/pyke_marca_x.gdshader")
+const SHADER_TAJO = preload("res://shaders/pyke_tajo_ejecucion.gdshader")
 
 var _world_env: WorldEnvironment = null
 var _dir_light: DirectionalLight3D = null
@@ -155,7 +157,7 @@ func _construir_pyke_3d():
 		return
 	_pyke_nodo = ESCENA_PYKE.instantiate()
 	_pyke_nodo.name = "Pyke3D"
-	_pyke_nodo.scale = Vector3.ONE * 1.5
+	_pyke_nodo.scale = Vector3.ONE * 1.25
 	_pyke_nodo.visible = false
 	add_child(_pyke_nodo)
 	_pyke_anim = _pyke_nodo.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -205,7 +207,7 @@ func _obtener_punto_mar_lateral(pos_ref: Vector3) -> Vector3:
 	var signo_x := 1.0 if pos_ref.x >= 0.0 else -1.0
 	if absf(pos_ref.x) < 0.5:
 		signo_x = 1.0 if (_objetivo_idx % 2 == 0) else -1.0
-	return Vector3(signo_x * 5.8, -0.30, clampf(pos_ref.z, -2.2, 2.2))
+	return Vector3(signo_x * 8.4, -0.30, clampf(pos_ref.z, -2.5, 2.5))
 
 func _establecer_apariencia_pyke(espectral: bool):
 	for mi in _pyke_meshes:
@@ -400,8 +402,8 @@ func _restaurar_escena():
 
 func _process(delta: float):
 	if _pyke_nadando and is_instance_valid(_pyke_nodo):
-		_pyke_ang_agua += delta * 0.85
-		var pos_nueva := Vector3(cos(_pyke_ang_agua) * 5.6, -0.56, sin(_pyke_ang_agua) * 5.2)
+		_pyke_ang_agua += delta * 0.72
+		var pos_nueva := Vector3(cos(_pyke_ang_agua) * 8.4, -0.45, sin(_pyke_ang_agua) * 7.6)
 		var dir := pos_nueva - _pyke_nodo.position
 		_pyke_nodo.position = pos_nueva
 		if dir.length() > 0.002:
@@ -442,7 +444,7 @@ func secuencia_aviso_1():
 		_establecer_apariencia_pyke(true)
 		_configurar_superficies_pyke(false, false)
 		_pyke_ang_agua = -PI * 0.45
-		_pyke_nodo.position = Vector3(cos(_pyke_ang_agua) * 5.6, -0.56, sin(_pyke_ang_agua) * 5.2)
+		_pyke_nodo.position = Vector3(cos(_pyke_ang_agua) * 8.4, -0.45, sin(_pyke_ang_agua) * 7.6)
 		_reproducir_anim_pyke("Spell2_Move", true)
 		_pyke_nadando = true
 
@@ -549,8 +551,8 @@ func secuencia_ejecucion():
 		_pyke_nodo.visible = false
 		_configurar_superficies_pyke(false, false)
 
-	# FASE 2: Suena Pyke_Original_W_SFX_1.ogg hasta terminar antes de la ejecución
-	_lbl_estado.text = "EJECUCIÓN 2/3: Acecho invisible (W_SFX_1)..."
+	# FASE 2: Suena Pyke_Original_W_SFX_1.ogg hasta terminar y aparece la marca X abisal antes del Respawn
+	_lbl_estado.text = "EJECUCIÓN 2/3: Acecho invisible (W_SFX_1) y marca X..."
 	var asp_w1 := _reproducir_sfx("res://assets/sfx/Pyke_Original_W_SFX_1.ogg", -2.5)
 	if is_instance_valid(av_vic):
 		av_vic.establecer_expresion("impacto")
@@ -561,12 +563,44 @@ func secuencia_ejecucion():
 
 	if asp_w1 and asp_w1.stream:
 		var dur_w1 := clampf(asp_w1.stream.get_length(), 1.5, 4.5)
-		await get_tree().create_timer(dur_w1).timeout
+		await get_tree().create_timer(dur_w1 * 0.65).timeout
 	else:
-		await get_tree().create_timer(2.4).timeout
+		await get_tree().create_timer(1.5).timeout
 	if mi_seq != _seq_id: return
 
-	# FASE 3: Respawn cortado en 0.96s -> inmediatamente Spell4 -> traspasa el mapa hacia abajo rápido
+	# Trazar la marca X abisal de Pyke antes de mostrarse con Respawn
+	var proto_vfx := ESCENA_VFX_GLB.instantiate()
+	proto_vfx.visible = false
+	_contenedor_vfx.add_child(proto_vfx)
+
+	var grupo_x := Node3D.new()
+	grupo_x.position = Vector3(pos_vic.x * 0.80, 1.00, pos_vic.z * 0.80)
+	_contenedor_vfx.add_child(grupo_x)
+	var mat_x1 := ShaderMaterial.new()
+	mat_x1.shader = SHADER_MARCA_X
+	mat_x1.set_shader_parameter("slash_draw", 0.0)
+	var mat_x2 := ShaderMaterial.new()
+	mat_x2.shader = SHADER_MARCA_X
+	mat_x2.set_shader_parameter("slash_draw", 0.0)
+	var bx1 := _clonar_malla_vfx(proto_vfx, "BrazoMarcaX_1", grupo_x, mat_x1)
+	var bx2 := _clonar_malla_vfx(proto_vfx, "BrazoMarcaX_2", grupo_x, mat_x2)
+	var luz_x := OmniLight3D.new()
+	luz_x.position = pos_vic + Vector3(0.0, 0.65, 0.0)
+	luz_x.light_color = Color(0.16, 0.94, 0.96)
+	luz_x.light_energy = 0.0
+	luz_x.omni_range = 4.6
+	_contenedor_vfx.add_child(luz_x)
+
+	var tw_x := create_tween()
+	tw_x.tween_method(func(v: float): mat_x1.set_shader_parameter("slash_draw", v), 0.0, 1.0, 0.14).set_trans(Tween.TRANS_CUBIC)
+	tw_x.parallel().tween_property(luz_x, "light_energy", 3.2, 0.14)
+	tw_x.tween_method(func(v: float): mat_x2.set_shader_parameter("slash_draw", v), 0.0, 1.0, 0.14).set_trans(Tween.TRANS_CUBIC)
+	tw_x.parallel().tween_property(luz_x, "light_energy", 4.8, 0.14)
+	await tw_x.finished
+	await get_tree().create_timer(0.55).timeout
+	if mi_seq != _seq_id: return
+
+	# FASE 3: Respawn cortado en 0.96s -> inmediatamente Spell4 -> tajo + splash y caída rápida al mar
 	_lbl_estado.text = "EJECUCIÓN 3/3: ¡Respawn (0.96s) y ejecución hacia el mar!"
 	var pos_detras := pos_vic - dir_centro_vic * 1.05
 	if is_instance_valid(_pyke_nodo):
@@ -595,12 +629,31 @@ func secuencia_ejecucion():
 
 	_reproducir_anim_pyke("Spell4_Hit_nomove", false, 1.2)
 
-	var vfx_x := Node3D.new()
-	vfx_x.set_script(PYKE_VFX_SCRIPT)
-	_contenedor_vfx.add_child(vfx_x)
-	vfx_x.global_position = pos_vic + Vector3(0.0, 0.2, 0.0)
-	if vfx_x.has_method("reproducir_tajo"):
-		vfx_x.reproducir_tajo()
+	# Efecto visual de tajo, géiser X, corona de agua y gotas abisales al caer
+	var mat_geiser := ShaderMaterial.new()
+	mat_geiser.shader = SHADER_MARCA_X
+	mat_geiser.set_shader_parameter("is_geyser", true)
+	mat_geiser.set_shader_parameter("slash_draw", 0.0)
+	mat_geiser.set_shader_parameter("dissolve", 0.0)
+	_clonar_malla_vfx(proto_vfx, "GeiserEspinasX", grupo_x, mat_geiser)
+
+	var mat_splash := ShaderMaterial.new()
+	mat_splash.shader = SHADER_TAJO
+	mat_splash.set_shader_parameter("is_dark_ink", true)
+	mat_splash.set_shader_parameter("ink_erode", 0.0)
+	var splash := _clonar_malla_vfx(proto_vfx, "CoronaSplashSombra", _contenedor_vfx, mat_splash)
+	if splash:
+		splash.position = Vector3(pos_vic.x, 0.04, pos_vic.z)
+		splash.scale = Vector3(1.35, 0.25, 1.35)
+
+	var tw_vfx := create_tween().set_parallel(true)
+	tw_vfx.tween_method(func(v: float): mat_geiser.set_shader_parameter("slash_draw", v), 0.0, 1.0, 0.14)
+	tw_vfx.tween_method(func(v: float):
+		mat_x1.set_shader_parameter("erupt_flash", v)
+		mat_x2.set_shader_parameter("erupt_flash", v)
+	, 0.0, 1.0, 0.14)
+	tw_vfx.tween_method(func(v: float): mat_splash.set_shader_parameter("ink_erode", v), 0.0, 1.0, 0.55)
+	_lanzar_gotas_abisales(pos_vic + Vector3(0.0, 0.5, 0.0))
 
 	_reproducir_sfx("res://assets/sfx/pyke_chapuzon_extendido.ogg", -1.0)
 	if is_instance_valid(av_vic):
@@ -623,3 +676,36 @@ func secuencia_ejecucion():
 
 	_reproduciendo = false
 	_lbl_estado.text = "Ejecución finalizada. Pulsa [R] para restaurar."
+
+func _clonar_malla_vfx(proto: Node, nombre: String, padre: Node, mat: Material) -> MeshInstance3D:
+	var orig := proto.find_child(nombre, true, false) as MeshInstance3D
+	if not orig or not orig.mesh:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.mesh = orig.mesh
+	mi.transform = orig.transform
+	mi.material_override = mat
+	padre.add_child(mi)
+	return mi
+
+func _lanzar_gotas_abisales(pos: Vector3):
+	var p := CPUParticles3D.new()
+	p.position = pos
+	p.amount = 34
+	p.lifetime = 0.75
+	p.one_shot = true
+	p.explosiveness = 0.90
+	p.spread = 180.0
+	p.initial_velocity_min = 2.4
+	p.initial_velocity_max = 6.0
+	p.gravity = Vector3(0.0, -7.5, 0.0)
+	var sm := SphereMesh.new()
+	sm.radius = 0.036
+	sm.height = 0.072
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.20, 0.95, 0.88)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.material = mat
+	p.mesh = sm
+	_contenedor_vfx.add_child(p)
+	p.emitting = true
