@@ -29,6 +29,7 @@ var _rocas: Array[Dictionary] = []
 var _planetas: Array[Dictionary] = []
 
 var _orbe_mano: MeshInstance3D = null
+var _eclipse_grupo: Node3D = null
 var _destello_cruz: Node3D = null
 var _rayo_guia: MeshInstance3D = null
 var _rayo_grupo: Node3D = null
@@ -217,7 +218,34 @@ func _construir_vfx_finisher():
 		add_child(mi)
 		_rocas.append({"nodo": mi, "base": base_pos, "vel": rng.randf_range(0.6, 1.6), "fase": rng.randf_range(0, TAU)})
 
-	# 6. Orbe en mano + destello de singularidad (Toma 3)
+	# 6. Orbe en mano + eclipse/agujero negro dorado + destello de singularidad (Toma 3)
+	_eclipse_grupo = Node3D.new()
+	var sp_bh := SphereMesh.new()
+	sp_bh.radius = 0.55
+	sp_bh.height = 1.10
+	var m_bh := MeshInstance3D.new()
+	m_bh.mesh = sp_bh
+	var mat_bh := StandardMaterial3D.new()
+	mat_bh.albedo_color = Color(0.01, 0.005, 0.02)
+	mat_bh.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m_bh.material_override = mat_bh
+	_eclipse_grupo.add_child(m_bh)
+	var t_ecl := TorusMesh.new()
+	t_ecl.inner_radius = 0.54
+	t_ecl.outer_radius = 0.63
+	var m_ecl := MeshInstance3D.new()
+	m_ecl.mesh = t_ecl
+	m_ecl.rotation_degrees.x = 90.0
+	var mat_ecl := StandardMaterial3D.new()
+	mat_ecl.albedo_color = Color(1.0, 0.72, 0.22, 0.92)
+	mat_ecl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_ecl.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m_ecl.material_override = mat_ecl
+	_eclipse_grupo.add_child(m_ecl)
+	_eclipse_grupo.position = Vector3(0.0, 0.85, 6.5)
+	_eclipse_grupo.visible = false
+	add_child(_eclipse_grupo)
+
 	_orbe_mano = MeshInstance3D.new()
 	var sp_est := SphereMesh.new()
 	sp_est.radius = 0.09
@@ -448,6 +476,7 @@ func reproducir_finisher():
 	_contenedor_actor.position = Vector3.ZERO
 	_contenedor_actor.rotation = Vector3.ZERO
 	_halo_cabeza.visible = false
+	_eclipse_grupo.visible = false
 	_orbe_mano.visible = false
 	_destello_cruz.visible = false
 	_rayo_guia.visible = false
@@ -519,6 +548,9 @@ func reproducir_finisher():
 	_orbe_mano.visible = true
 	_orbe_mano.position = Vector3(0.18, 0.88, 0.42)
 	_orbe_mano.scale = Vector3.ONE * 0.9
+	_eclipse_grupo.visible = true
+	_eclipse_grupo.position = Vector3(0.0, 0.78, 6.5)
+	_eclipse_grupo.scale = Vector3.ONE * 0.85
 	_destello_cruz.position = Vector3(0.0, 0.70, 6.5)
 	_destello_cruz.visible = false
 	var tw_est := create_tween()
@@ -541,6 +573,7 @@ func reproducir_finisher():
 	# TOMA 4 (5.7s - 8.4s): Perspectiva lateral amplia con planetas en la trayectoria del láser
 	_lbl_fase.text = "TOMA 4a: Haz de apuntado atravesando los planetas"
 	_destello_cruz.visible = false
+	_eclipse_grupo.visible = false
 	_asteroide_principal.visible = false
 	if is_instance_valid(_victima):
 		_victima.visible = false
