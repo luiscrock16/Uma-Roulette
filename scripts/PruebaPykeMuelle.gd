@@ -155,7 +155,7 @@ func _construir_pyke_3d():
 		return
 	_pyke_nodo = ESCENA_PYKE.instantiate()
 	_pyke_nodo.name = "Pyke3D"
-	_pyke_nodo.scale = Vector3.ONE * 0.56
+	_pyke_nodo.scale = Vector3.ONE * 1.5
 	_pyke_nodo.visible = false
 	add_child(_pyke_nodo)
 	_pyke_anim = _pyke_nodo.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -480,9 +480,7 @@ func secuencia_aviso_2():
 	if is_instance_valid(av_vic):
 		av_vic.establecer_expresion("impacto")
 
-	_reproducir_sfx("res://assets/sfx/Pyke_Original_W_SFX_1.ogg", -4.0)
-
-	# Pyke alejado en el mar lateral ejecutando Taunt_Base y quedándose en Taunt (loop)
+	# Pyke alejado en el mar lateral ejecutando Taunt_Base y quedándose en Taunt (loop) sin W_SFX_1
 	var pos_pyke_agua := _obtener_punto_mar_lateral(pos_vic)
 	if is_instance_valid(_pyke_nodo):
 		_pyke_nodo.visible = true
@@ -520,16 +518,18 @@ func secuencia_ejecucion():
 	if _muelle and _muelle.has_method("actualizar_marca_jugador"):
 		_muelle.actualizar_marca_jugador(_objetivo_idx + 1, pos_vic, true, true)
 
-	# FASE 1: Vista aérea de los 4 jugadores en el muelle, suena acecho y el objetivo mira a todos lados
-	_lbl_estado.text = "EJECUCIÓN 1/4: Acecho en el muelle (vista aérea)..."
-	if not _camara_libre:
-		_camara.fov = 60.0
-		_camara.position = Vector3(3.4, 4.4, 3.4)
-		_camara.look_at(Vector3(0.0, 0.70, 0.0), Vector3.UP)
-	await get_tree().create_timer(0.45).timeout
-	if mi_seq != _seq_id: return
-	_reproducir_sfx("res://assets/sfx/Pyke_Original_W_SFX_0.ogg", -3.0)
+	# FASE 1: Vista aérea de los 4 jugadores + Pyke ya en Taunt pasa directo a Recall_Enter con Nensi y W_SFX_0
+	_lbl_estado.text = "EJECUCIÓN 1/3: Pyke se sumerge (Recall + Nensi) con W_SFX_0..."
+	var pos_pyke_agua := _obtener_punto_mar_lateral(pos_vic)
+	if is_instance_valid(_pyke_nodo):
+		_pyke_nodo.visible = true
+		_establecer_apariencia_pyke(false)
+		_configurar_superficies_pyke(false, true)
+		_pyke_nodo.position = pos_pyke_agua
+		_pyke_nodo.look_at(pos_vic, Vector3.UP)
+		_pyke_nodo.rotate_y(PI)
 
+	_reproducir_sfx("res://assets/sfx/Pyke_Original_W_SFX_0.ogg", -3.0)
 	if is_instance_valid(av_vic):
 		av_vic.establecer_expresion("sorpresa")
 		var rot_base := float(_posiciones_asientos[_objetivo_idx]["rot_y"])
@@ -538,44 +538,19 @@ func secuencia_ejecucion():
 		tw_look.tween_property(av_vic.modelo_raiz, "rotation:y", rot_base - 0.72, 0.52).set_trans(Tween.TRANS_SINE)
 		tw_look.tween_property(av_vic.modelo_raiz, "rotation:y", rot_base, 0.35).set_trans(Tween.TRANS_SINE)
 
-	await get_tree().create_timer(1.5).timeout
-	if mi_seq != _seq_id: return
-
-	# FASE 2: Pyke emerge en el mar lateral y hace Taunt_Base -> Taunt (pergamino visible) apuntando al objetivo
-	_lbl_estado.text = "EJECUCIÓN 2/4: Pyke en el mar revisa su lista (Taunt)..."
-	_reproducir_sfx("res://assets/sfx/pyke_chapuzon_extendido.ogg", -6.0)
-	var pos_pyke_agua := _obtener_punto_mar_lateral(pos_vic)
-	if is_instance_valid(_pyke_nodo):
-		_pyke_nodo.visible = true
-		_establecer_apariencia_pyke(false)
-		_configurar_superficies_pyke(true, false)
-		_pyke_nodo.position = Vector3(pos_pyke_agua.x, -1.1, pos_pyke_agua.z)
-		_pyke_nodo.look_at(pos_vic, Vector3.UP)
-		_pyke_nodo.rotate_y(PI)
-		var tw_em := create_tween()
-		tw_em.tween_property(_pyke_nodo, "position:y", pos_pyke_agua.y, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-	# Cámara desde el punto de vista de los jugadores mirando hacia Pyke en el mar lateral
 	if not _camara_libre:
-		_camara.fov = 48.0
-		_camara.position = pos_vic + dir_centro_vic * 1.15 + lado_vic * 0.65 + Vector3(0.0, 1.55, 0.0)
-		_camara.look_at(pos_pyke_agua + Vector3(0.0, 0.65, 0.0), Vector3.UP)
+		_camara.fov = 54.0
+		_camara.position = pos_vic + dir_centro_vic * 1.45 + lado_vic * 0.95 + Vector3(0.0, 1.85, 0.0)
+		_camara.look_at(pos_pyke_agua + Vector3(0.0, 0.75, 0.0), Vector3.UP)
 
-	await _esperar_anim_pyke("Taunt_Base", 1.25)
-	if mi_seq != _seq_id: return
-	_reproducir_anim_pyke("Taunt", true, 1.0)
-	await get_tree().create_timer(1.1).timeout
-	if mi_seq != _seq_id: return
-
-	# FASE 3: Pyke se oculta en el agua con Recall_Enter (pez Nensi visible) y suena Pyke_Original_W_SFX_1.ogg
-	_lbl_estado.text = "EJECUCIÓN 3/4: Pyke se sumerge (Recall + Nensi) y desaparece..."
 	if is_instance_valid(_pyke_nodo):
-		_configurar_superficies_pyke(false, true)
-		await _esperar_anim_pyke("Recall_Enter", 1.65)
+		await _esperar_anim_pyke("Recall_Enter", 1.55)
 		if mi_seq != _seq_id: return
 		_pyke_nodo.visible = false
 		_configurar_superficies_pyke(false, false)
 
+	# FASE 2: Suena Pyke_Original_W_SFX_1.ogg hasta terminar antes de la ejecución
+	_lbl_estado.text = "EJECUCIÓN 2/3: Acecho invisible (W_SFX_1)..."
 	var asp_w1 := _reproducir_sfx("res://assets/sfx/Pyke_Original_W_SFX_1.ogg", -2.5)
 	if is_instance_valid(av_vic):
 		av_vic.establecer_expresion("impacto")
@@ -591,9 +566,9 @@ func secuencia_ejecucion():
 		await get_tree().create_timer(2.4).timeout
 	if mi_seq != _seq_id: return
 
-	# FASE 4: Sale del agua detrás del jugador con Respawn (sin Nensi) -> Spell4 -> traspasa el mapa hacia abajo rápido
-	_lbl_estado.text = "EJECUCIÓN 4/4: ¡Respawn detrás y ejecución hacia el mar!"
-	var pos_detras := pos_vic - dir_centro_vic * 0.90
+	# FASE 3: Respawn cortado en 0.96s -> inmediatamente Spell4 -> traspasa el mapa hacia abajo rápido
+	_lbl_estado.text = "EJECUCIÓN 3/3: ¡Respawn (0.96s) y ejecución hacia el mar!"
+	var pos_detras := pos_vic - dir_centro_vic * 1.05
 	if is_instance_valid(_pyke_nodo):
 		_establecer_apariencia_pyke(false)
 		_configurar_superficies_pyke(false, false)
@@ -601,13 +576,14 @@ func secuencia_ejecucion():
 		_pyke_nodo.position = Vector3(pos_detras.x, 0.30, pos_detras.z)
 		_pyke_nodo.look_at(pos_vic, Vector3.UP)
 		_pyke_nodo.rotate_y(PI)
+		_reproducir_anim_pyke("Respawn", false, 1.0)
 
 	if not _camara_libre:
 		_camara.fov = 58.0
-		_camara.position = pos_vic + dir_centro_vic * 2.75 + lado_vic * 1.65 + Vector3(0.0, 1.85, 0.0)
-		_camara.look_at(pos_vic + Vector3(0.0, 0.65, 0.0), Vector3.UP)
+		_camara.position = pos_vic + dir_centro_vic * 2.85 + lado_vic * 1.70 + Vector3(0.0, 1.95, 0.0)
+		_camara.look_at(pos_vic + Vector3(0.0, 0.70, 0.0), Vector3.UP)
 
-	await _esperar_anim_pyke("Respawn", 1.8)
+	await get_tree().create_timer(0.96).timeout
 	if mi_seq != _seq_id: return
 
 	_reproducir_sfx("res://assets/sfx/pyke-sonido.mp3", 1.5)
