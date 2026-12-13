@@ -40,7 +40,8 @@ var _flash_pantalla: ColorRect = null
 
 var _lbl_info: Label = null
 var _lbl_fase: Label = null
-var _vfx_sprites_2d: Dictionary = {} # nombre_efecto -> AnimatedSprite2D
+var _vfx_sprites_2d: Dictionary = {} # solo GameCamera: Finisher_Intro, Finisher_Outro
+var _vfx_3d: Dictionary = {} # nombre_efecto -> {nodo: MeshInstance3D, mat: StandardMaterial3D, frames: Array[Texture2D], fps: float, loop: bool, activo: bool, t: float}
 
 var _personaje_idx: int = 0
 var _usar_lux_ref: bool = false
@@ -348,6 +349,14 @@ func _construir_vfx_finisher():
 	_particulas_brasas.emitting = false
 	add_child(_particulas_brasas)
 
+	# 9. Objetos VFX 3D en el mundo (__origin / Root) usando las texturas animadas capturadas
+	_crear_vfx_3d("Finisher_Shot01_01", Vector3(0.0, 0.72, -0.35), 2.4, 10.0, true)
+	_crear_vfx_3d("Finisher_Shot02_01", Vector3(0.18, 0.88, 0.42), 1.4, 9.0, false)
+	_crear_vfx_3d("Finisher_Shot02_02", Vector3(0.0, 0.75, 6.5), 3.6, 10.0, false)
+	_crear_vfx_3d("Finisher_Shot03_Boom01", Vector3(0.0, 1.38, 6.2), 4.8, 10.0, false)
+	_crear_vfx_3d("Finisher_Shot03_Boom02", Vector3(0.0, 1.15, 3.8), 4.4, 10.0, false)
+	_crear_vfx_3d("Finisher_Shot03_Boom03", Vector3(0.0, 1.65, 9.2), 5.2, 10.0, false)
+
 func _construir_hud():
 	var capa_vfx := CanvasLayer.new()
 	capa_vfx.layer = 1
@@ -356,15 +365,10 @@ func _construir_hud():
 	var mat_add := CanvasItemMaterial.new()
 	mat_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 
+	# Solo Finisher_Intro y Finisher_Outro tienen Placement = GameCamera (100% pantalla)
 	var vp_size := Vector2(1280.0, 720.0)
 	var defs_vfx := [
-		{"nom": "Finisher_Intro", "fps": 8.0, "loop": true, "alpha": 0.85},
-		{"nom": "Finisher_Shot01_01", "fps": 10.0, "loop": true, "alpha": 0.90},
-		{"nom": "Finisher_Shot02_01", "fps": 9.0, "loop": false, "alpha": 0.95},
-		{"nom": "Finisher_Shot02_02", "fps": 10.0, "loop": false, "alpha": 0.95},
-		{"nom": "Finisher_Shot03_Boom01", "fps": 10.0, "loop": false, "alpha": 0.95},
-		{"nom": "Finisher_Shot03_Boom02", "fps": 10.0, "loop": false, "alpha": 0.95},
-		{"nom": "Finisher_Shot03_Boom03", "fps": 10.0, "loop": false, "alpha": 0.95},
+		{"nom": "Finisher_Intro", "fps": 10.0, "loop": false, "alpha": 0.95},
 		{"nom": "Finisher_Outro", "fps": 9.0, "loop": false, "alpha": 0.92},
 	]
 	for d in defs_vfx:
@@ -376,7 +380,12 @@ func _construir_hud():
 			spr.sprite_frames = sf
 			spr.material = mat_add
 			spr.position = vp_size * 0.5
-			spr.scale = Vector2(2.6, 2.6)
+			var tex0 := sf.get_frame_texture("default", 0)
+			if tex0 and tex0.get_width() > 0:
+				var esc := maxf(vp_size.x / float(tex0.get_width()), vp_size.y / float(tex0.get_height()))
+				spr.scale = Vector2(esc, esc)
+			else:
+				spr.scale = Vector2(3.2, 3.2)
 			spr.modulate = Color(1.0, 1.0, 1.0, float(d["alpha"]))
 			spr.visible = false
 			capa_vfx.add_child(spr)
@@ -461,6 +470,23 @@ func _process(delta: float):
 			nodo.position.y = (r["base"] as Vector3).y + sin(_tiempo_global * float(r["vel"]) + float(r["fase"])) * 0.14
 			nodo.rotation.y += delta * 0.6
 
+	for k in _vfx_3d.keys():
+		var d: Dictionary = _vfx_3d[k]
+		if not d["activo"]:
+			continue
+		var frames: Array = d["frames"]
+		if frames.is_empty():
+			continue
+		d["t"] += delta * float(d["fps"])
+		var idx := int(d["t"])
+		if idx >= frames.size():
+			if d["loop"]:
+				idx = idx % frames.size()
+			else:
+				idx = frames.size() - 1
+				d["activo"] = false
+		(d["mat"] as StandardMaterial3D).albedo_texture = frames[idx]
+
 	if _camara_libre and is_instance_valid(_camara):
 		var pos_c := Vector3(
 			sin(_yaw_libre) * cos(_pitch_libre) * _dist_libre,
@@ -519,6 +545,7 @@ func reproducir_finisher():
 	_particulas_brasas.emitting = false
 	_flash_pantalla.visible = false
 	_ocultar_todos_vfx_2d()
+	_ocultar_todos_vfx_3d()
 	_reiniciar_planetas()
 
 	# Colocar el asteroide en primer plano con el personaje víctima en versión mini observando desde arriba
@@ -542,7 +569,7 @@ func reproducir_finisher():
 	# TOMA 1 (0.0s - 2.3s): Primer plano del rostro mirando sobre el asteroide donde está la mini víctima
 	_lbl_fase.text = "TOMA 1: Observando a la víctima mini sobre el asteroide"
 	_reproducir_vfx_2d("Finisher_Intro")
-	_reproducir_vfx_2d("Finisher_Shot01_01")
+	_reproducir_vfx_3d("Finisher_Shot01_01", Vector3(0.0, 0.72, -0.35), 2.4)
 	if not _camara_libre:
 		_camara.fov = 34.0
 		_camara.position = Vector3(0.04, 0.72, 1.38)
@@ -572,9 +599,9 @@ func reproducir_finisher():
 	# TOMA 3 (4.0s - 5.7s): Cambio de cámara a distancia del asteroide y carga inicial del rayo
 	_lbl_fase.text = "TOMA 3: Preparando el rayo a distancia del asteroide"
 	_ocultar_vfx_2d("Finisher_Intro")
-	_ocultar_vfx_2d("Finisher_Shot01_01")
-	_reproducir_vfx_2d("Finisher_Shot02_01")
-	_reproducir_vfx_2d("Finisher_Shot02_02")
+	_ocultar_vfx_3d("Finisher_Shot01_01")
+	_reproducir_vfx_3d("Finisher_Shot02_01", Vector3(0.18, 0.88, 0.42), 1.3)
+	_reproducir_vfx_3d("Finisher_Shot02_02", Vector3(0.0, 0.75, 6.5), 3.6)
 	_halo_cabeza.visible = false
 	_asteroide_principal.position = Vector3(0.0, 0.25, 6.5)
 	_asteroide_principal.scale = Vector3.ONE * 0.75
@@ -614,8 +641,8 @@ func reproducir_finisher():
 
 	# TOMA 4 (5.7s - 8.4s): Perspectiva lateral amplia con planetas en la trayectoria del láser
 	_lbl_fase.text = "TOMA 4a: Haz de apuntado atravesando los planetas"
-	_ocultar_vfx_2d("Finisher_Shot02_01")
-	_ocultar_vfx_2d("Finisher_Shot02_02")
+	_ocultar_vfx_3d("Finisher_Shot02_01")
+	_ocultar_vfx_3d("Finisher_Shot02_02")
 	_destello_cruz.visible = false
 	_eclipse_grupo.visible = false
 	_asteroide_principal.visible = false
@@ -642,9 +669,9 @@ func reproducir_finisher():
 
 	# TOMA 4b: Explosión del rayo cósmico y destrucción secuencial de los planetas
 	_lbl_fase.text = "TOMA 4b: Descarga cósmica destruyendo planetas"
-	_reproducir_vfx_2d("Finisher_Shot03_Boom01")
-	_reproducir_vfx_2d("Finisher_Shot03_Boom02")
-	_reproducir_vfx_2d("Finisher_Shot03_Boom03")
+	_reproducir_vfx_3d("Finisher_Shot03_Boom01", Vector3(0.0, 1.38, 6.2), 4.8)
+	_reproducir_vfx_3d("Finisher_Shot03_Boom02", Vector3(0.0, 1.15, 3.8), 4.4)
+	_reproducir_vfx_3d("Finisher_Shot03_Boom03", Vector3(0.0, 1.65, 9.2), 5.2)
 	_rayo_guia.visible = false
 	_rayo_grupo.visible = true
 	_rayo_grupo.position = origen_rayo
@@ -678,9 +705,9 @@ func reproducir_finisher():
 
 	# TOMA 4c: Destello final naranja y dispersión
 	_lbl_fase.text = "TOMA 4c: Estallido cósmico final"
-	_ocultar_vfx_2d("Finisher_Shot03_Boom01")
-	_ocultar_vfx_2d("Finisher_Shot03_Boom02")
-	_ocultar_vfx_2d("Finisher_Shot03_Boom03")
+	_ocultar_vfx_3d("Finisher_Shot03_Boom01")
+	_ocultar_vfx_3d("Finisher_Shot03_Boom02")
+	_ocultar_vfx_3d("Finisher_Shot03_Boom03")
 	_reproducir_vfx_2d("Finisher_Outro")
 	_flash_pantalla.visible = true
 	_flash_pantalla.color = Color(1.0, 0.42, 0.08, 0.0)
@@ -692,7 +719,86 @@ func reproducir_finisher():
 	_flash_pantalla.visible = false
 	_rayo_grupo.visible = false
 	_ocultar_todos_vfx_2d()
+	_ocultar_todos_vfx_3d()
 	_lbl_fase.text = "FINISHER COMPLETADO (ESPACIO para repetir)"
+
+func _crear_vfx_3d(nombre_efecto: String, pos: Vector3, escala: float, fps: float, loop: bool):
+	var frames := _cargar_lista_frames_efecto(nombre_efecto)
+	if frames.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "VFX3D_%s" % nombre_efecto
+	var qm := QuadMesh.new()
+	qm.size = Vector2(escala, escala)
+	mi.mesh = qm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_texture = frames[0]
+	mi.material_override = mat
+	mi.position = pos
+	mi.visible = false
+	add_child(mi)
+	_vfx_3d[nombre_efecto] = {
+		"nodo": mi,
+		"mat": mat,
+		"frames": frames,
+		"fps": fps,
+		"loop": loop,
+		"activo": false,
+		"t": 0.0
+	}
+
+func _reproducir_vfx_3d(nombre_efecto: String, pos: Vector3, escala: float = 1.0):
+	if not _vfx_3d.has(nombre_efecto):
+		return
+	var d: Dictionary = _vfx_3d[nombre_efecto]
+	var mi: MeshInstance3D = d["nodo"]
+	if is_instance_valid(mi):
+		mi.position = pos
+		(mi.mesh as QuadMesh).size = Vector2(escala, escala)
+		mi.visible = true
+	d["t"] = 0.0
+	d["activo"] = true
+	var frames: Array = d["frames"]
+	if not frames.is_empty():
+		(d["mat"] as StandardMaterial3D).albedo_texture = frames[0]
+
+func _ocultar_vfx_3d(nombre_efecto: String):
+	if not _vfx_3d.has(nombre_efecto):
+		return
+	var d: Dictionary = _vfx_3d[nombre_efecto]
+	d["activo"] = false
+	if is_instance_valid(d["nodo"]):
+		d["nodo"].visible = false
+
+func _ocultar_todos_vfx_3d():
+	for k in _vfx_3d.keys():
+		_ocultar_vfx_3d(k)
+
+func _cargar_lista_frames_efecto(nombre_efecto: String) -> Array[Texture2D]:
+	var lista: Array[Texture2D] = []
+	var base_dir := "res://assets/test_finisher/finisher_assets/%s" % nombre_efecto
+	for i in range(1, 30):
+		var ruta := "%s/%s_frame_%02d.png" % [base_dir, nombre_efecto, i]
+		var tex: Texture2D = null
+		if ResourceLoader.exists(ruta):
+			tex = load(ruta) as Texture2D
+		else:
+			var abs_p := ProjectSettings.globalize_path(ruta)
+			if FileAccess.file_exists(abs_p):
+				var img := Image.load_from_file(abs_p)
+				if img:
+					tex = ImageTexture.create_from_image(img)
+		if tex:
+			lista.append(tex)
+		else:
+			if i > 1:
+				break
+	return lista
 
 func _cargar_sprite_frames_efecto(nombre_efecto: String, fps: float, loop: bool) -> SpriteFrames:
 	var sf := SpriteFrames.new()
