@@ -2370,7 +2370,7 @@ func rpc_ejecutar_disparo(pid_tirador: int, pid_portador: int, pid_objetivo: int
 	if av_obj and is_instance_valid(av_obj) and pid_objetivo != mi_id_asiento and (ejecutado_pyke or vidas_restantes > 0):
 		av_obj.establecer_animacion("sentado_idle")
 		tw_ret.tween_property(av_obj.modelo_raiz, "rotation:y", rot_orig_obj, 0.35)
-	if (pid_objetivo == mi_id_asiento or pid_tirador == mi_id_asiento) and not modo_espectador:
+	if (pid_objetivo == mi_id_asiento or pid_tirador == mi_id_asiento) and not modo_espectador and not es_finisher_spica:
 		tw_ret.tween_method(func(t_v: float):
 			yaw_offset = lerpf(yaw_offset, 0.0, t_v)
 			pitch_offset = lerpf(pitch_offset, -0.34, t_v)
@@ -2477,13 +2477,41 @@ func _animar_finisher_spica(pid_portador: int, pid_objetivo: int, av_port: Node3
 	var cam_pos_ini := camara.position
 	var cam_fov_ini := camara.fov
 	var dir_ej_a_vic := (pos_obj - pos_port).normalized()
-	var dir_a_centro := (-pos_port).normalized()
+	var dir_centro_ej := Vector3(-pos_port.x, 0.0, -pos_port.z).normalized()
+	var dir_centro_vic := Vector3(-pos_obj.x, 0.0, -pos_obj.z).normalized()
 	var lado_ej := Vector3(-dir_ej_a_vic.z, 0.0, dir_ej_a_vic.x)
+	var lado_vic := Vector3(-dir_centro_vic.z, 0.0, dir_centro_vic.x)
 	var yaw_hacia_vic := atan2(dir_ej_a_vic.x, dir_ej_a_vic.z)
 
-	# 1. Primer plano en el ejecutor tomando la escopeta (si no es el jugador local)
+	# Si el ejecutor o la víctima es el jugador local, crear avatar temporal visible para la cinemática
+	var av_temp_port: Node3D = null
+	var av_temp_obj: Node3D = null
+	if (not av_port or not is_instance_valid(av_port)) and estado_jugadores.has(pid_portador):
+		av_temp_port = ESCENA_CHIBI.instantiate()
+		if not Network.modo_graficos_ligero:
+			av_temp_port.set_script(load("res://scripts/PersonajeChibi3D_Full.gd"))
+		contenedor_jugadores.add_child(av_temp_port)
+		av_temp_port.position = pos_port
+		var info_p = estado_jugadores[pid_portador]
+		av_temp_port.configurar(pid_portador, info_p["nombre"], info_p["personaje_idx"], false)
+		if av_temp_port.label_nombre: av_temp_port.label_nombre.visible = false
+		av_temp_port.establecer_sentado(true)
+		av_port = av_temp_port
+	if (not av_obj or not is_instance_valid(av_obj)) and estado_jugadores.has(pid_objetivo):
+		av_temp_obj = ESCENA_CHIBI.instantiate()
+		if not Network.modo_graficos_ligero:
+			av_temp_obj.set_script(load("res://scripts/PersonajeChibi3D_Full.gd"))
+		contenedor_jugadores.add_child(av_temp_obj)
+		av_temp_obj.position = pos_obj
+		var info_o = estado_jugadores[pid_objetivo]
+		av_temp_obj.configurar(pid_objetivo, info_o["nombre"], info_o["personaje_idx"], false)
+		if av_temp_obj.label_nombre: av_temp_obj.label_nombre.visible = false
+		av_temp_obj.establecer_sentado(true)
+		av_obj = av_temp_obj
+
+	# 1. Primer plano en el ejecutor tomando la escopeta (cámara sobre la mesa mirando al ejecutor)
 	var pos_escopeta_ej := pos_port + dir_ej_a_vic * 0.56 + Vector3(0.0, 0.45, 0.0)
-	if av_port and is_instance_valid(av_port) and pid_portador != mi_id_asiento:
+	if av_port and is_instance_valid(av_port):
 		av_port.establecer_animacion("sentado_apuntar")
 		av_port.establecer_expresion("seria")
 		av_port.modelo_raiz.rotation.y = yaw_hacia_vic
@@ -2491,21 +2519,20 @@ func _animar_finisher_spica(pid_portador: int, pid_objetivo: int, av_port: Node3
 	tw_toma.tween_property(pivote_arma, "position", pos_escopeta_ej, 0.50).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw_toma.tween_property(pivote_arma, "rotation:y", yaw_hacia_vic, 0.50).set_trans(Tween.TRANS_SINE)
 
-	if not modo_espectador and pid_portador != mi_id_asiento:
-		camara.fov = 40.0
-		camara.position = pos_port + dir_a_centro * 1.15 + lado_ej * 0.35 + Vector3(0.0, 0.72, 0.0)
-		camara.look_at(pos_port + Vector3(0.0, 0.62, 0.0), Vector3.UP)
-	await get_tree().create_timer(0.95).timeout
+	camara.fov = 38.0
+	camara.position = pos_port + dir_centro_ej * 1.12 + Vector3(0.0, 0.70, 0.0)
+	camara.look_at(pos_port + Vector3(0.0, 0.62, 0.0), Vector3.UP)
+	await get_tree().create_timer(1.0).timeout
 
-	# 2. Apuntado con emoción -> feliz y carga de brillo amarillo en el cañón
-	if av_port and is_instance_valid(av_port) and pid_portador != mi_id_asiento:
+	# 2. Apuntado con emoción -> feliz y carga de brillo amarillo en el cañón (cámara dentro del área de la mesa)
+	if av_port and is_instance_valid(av_port):
 		av_port.establecer_expresion("emocionada")
 
 	var pos_boca := pos_escopeta_ej + dir_ej_a_vic * 0.74 + Vector3(0.0, 0.04, 0.0)
 	var esfera_carga := MeshInstance3D.new()
 	var sp_c := SphereMesh.new()
-	sp_c.radius = 0.09
-	sp_c.height = 0.18
+	sp_c.radius = 0.085
+	sp_c.height = 0.17
 	esfera_carga.mesh = sp_c
 	var mat_carga := StandardMaterial3D.new()
 	mat_carga.albedo_color = Color(1.0, 0.90, 0.25)
@@ -2519,29 +2546,28 @@ func _animar_finisher_spica(pid_portador: int, pid_objetivo: int, av_port: Node3
 	contenedor_particulas.add_child(esfera_carga)
 
 	var tw_c := create_tween().set_parallel(true)
-	tw_c.tween_property(esfera_carga, "scale", Vector3.ONE * 1.35, 1.25).set_trans(Tween.TRANS_CUBIC)
+	tw_c.tween_property(esfera_carga, "scale", Vector3.ONE * 1.25, 1.25).set_trans(Tween.TRANS_CUBIC)
 	tw_c.tween_property(mat_carga, "emission_energy_multiplier", 4.5, 1.25)
 
-	if not modo_espectador and pid_portador != mi_id_asiento:
-		camara.fov = 44.0
-		camara.position = pos_port - dir_ej_a_vic * 0.55 + lado_ej * 0.65 + Vector3(0.0, 0.85, 0.0)
-		camara.look_at(pos_obj + Vector3(0.0, 0.58, 0.0), Vector3.UP)
+	camara.fov = 46.0
+	camara.position = pos_port + dir_centro_ej * 0.35 + lado_ej * 0.72 + Vector3(0.0, 0.76, 0.0)
+	camara.look_at(pos_obj + Vector3(0.0, 0.56, 0.0), Vector3.UP)
 
 	await get_tree().create_timer(0.60).timeout
-	if av_port and is_instance_valid(av_port) and pid_portador != mi_id_asiento:
+	if av_port and is_instance_valid(av_port):
 		av_port.establecer_expresion("feliz")
-	if av_obj and is_instance_valid(av_obj) and pid_objetivo != mi_id_asiento:
+	if av_obj and is_instance_valid(av_obj):
 		av_obj.establecer_animacion("sentado_gesto_negar_x")
 		av_obj.establecer_expresion("sorpresa")
 	await get_tree().create_timer(0.70).timeout
 
-	# 3. Disparo: shake + partículas en cañón, cámara lenta y órbita alrededor de la bala en un punto del recorrido
+	# 3. Disparo: shake + chispas pequeñas en cañón, cámara lenta y órbita alrededor de la bala en un punto del recorrido
 	_reproducir_sfx("disparo_cargado", 0.92, 1.04, -15.0)
-	_lanzar_particulas_disparo("CARGADA", pid_objetivo)
+	_lanzar_chispas_finisher(pos_boca, Color(1.0, 0.90, 0.30), 16)
 	var bala := MeshInstance3D.new()
 	var sp_b := SphereMesh.new()
-	sp_b.radius = 0.065
-	sp_b.height = 0.13
+	sp_b.radius = 0.06
+	sp_b.height = 0.12
 	bala.mesh = sp_b
 	bala.material_override = mat_carga
 	bala.position = pos_boca
@@ -2549,45 +2575,40 @@ func _animar_finisher_spica(pid_portador: int, pid_objetivo: int, av_port: Node3
 	esfera_carga.queue_free()
 
 	Engine.time_scale = 0.25
-	var pos_impacto := pos_obj + Vector3(0.0, 0.62, 0.0)
-	var pos_parada_bala := pos_boca.lerp(pos_impacto, 0.55)
+	var pos_impacto := pos_obj + Vector3(0.0, 0.60, 0.0)
+	var pos_parada_bala := pos_boca.lerp(pos_impacto, 0.50)
 
-	if not modo_espectador:
-		var tw_sh_out := create_tween()
-		tw_sh_out.tween_method(func(_t: float):
-			camara.h_offset = randf_range(-0.025, 0.025)
-			camara.v_offset = randf_range(-0.025, 0.025)
-		, 0.0, 1.0, 0.08)
-		tw_sh_out.tween_callback(func():
-			camara.h_offset = 0.0
-			camara.v_offset = 0.0
-		)
+	var tw_sh_out := create_tween()
+	tw_sh_out.tween_method(func(_t: float):
+		camara.h_offset = randf_range(-0.025, 0.025)
+		camara.v_offset = randf_range(-0.025, 0.025)
+	, 0.0, 1.0, 0.08)
+	tw_sh_out.tween_callback(func():
+		camara.h_offset = 0.0
+		camara.v_offset = 0.0
+	)
 
 	var tw_bala_mid := create_tween()
 	tw_bala_mid.tween_property(bala, "position", pos_parada_bala, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-	if not modo_espectador:
-		camara.fov = 36.0
-		var ang_ini := atan2(lado_ej.x, lado_ej.z)
-		var tw_orb := create_tween()
-		tw_orb.tween_method(func(ang: float):
-			var p_cam := pos_parada_bala + Vector3(sin(ang) * 0.65, 0.14, cos(ang) * 0.65)
-			camara.position = p_cam
-			camara.look_at(pos_parada_bala, Vector3.UP)
-		, ang_ini, ang_ini + PI * 1.15, 0.55).set_trans(Tween.TRANS_SINE)
-		await tw_orb.finished
-	else:
-		await tw_bala_mid.finished
+	camara.fov = 38.0
+	var ang_ini := atan2(lado_ej.x, lado_ej.z)
+	var tw_orb := create_tween()
+	tw_orb.tween_method(func(ang: float):
+		var p_cam := pos_parada_bala + Vector3(sin(ang) * 0.58, 0.12, cos(ang) * 0.58)
+		camara.position = p_cam
+		camara.look_at(pos_parada_bala, Vector3.UP)
+	, ang_ini, ang_ini + PI * 1.15, 0.55).set_trans(Tween.TRANS_SINE)
+	await tw_orb.finished
 
-	# 4. Primer plano del objetivo preparándose para el impacto
-	if av_obj and is_instance_valid(av_obj) and pid_objetivo != mi_id_asiento:
+	# 4. Primer plano del objetivo preparándose para el impacto (cámara sobre la mesa frente al objetivo)
+	if av_obj and is_instance_valid(av_obj):
 		av_obj.establecer_animacion("sentado_cadenas_atado")
 		av_obj.establecer_expresion("impacto")
-		if not modo_espectador:
-			camara.fov = 36.0
-			camara.position = pos_obj - dir_ej_a_vic * 1.15 + lado_ej * 0.28 + Vector3(0.0, 0.72, 0.0)
-			camara.look_at(pos_obj + Vector3(0.0, 0.60, 0.0), Vector3.UP)
-		await get_tree().create_timer(0.25).timeout
+	camara.fov = 38.0
+	camara.position = pos_obj + dir_centro_vic * 1.10 + lado_vic * 0.20 + Vector3(0.0, 0.68, 0.0)
+	camara.look_at(pos_obj + Vector3(0.0, 0.58, 0.0), Vector3.UP)
+	await get_tree().create_timer(0.25).timeout
 
 	var tw_bala_imp := create_tween()
 	tw_bala_imp.tween_property(bala, "position", pos_impacto, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -2596,45 +2617,75 @@ func _animar_finisher_spica(pid_portador: int, pid_objetivo: int, av_port: Node3
 
 	# 5. Impacto a velocidad normal: partículas + shake, T-Pose aturdida en el suelo sin encogerse
 	Engine.time_scale = 1.0
-	if pid_objetivo == mi_id_asiento:
-		camara.position = cam_pos_ini
-		camara.fov = cam_fov_ini
+	_lanzar_chispas_finisher(pos_impacto, Color(1.0, 0.65, 0.18), 24)
+	var pos_detras_silla := Vector3(pos_obj.x + dir_ej_a_vic.x * 1.25, 0.0, pos_obj.z + dir_ej_a_vic.z * 1.25)
+	if av_obj and is_instance_valid(av_obj):
+		av_obj.establecer_sentado(false)
+		av_obj.establecer_animacion("t_pose")
+		av_obj.establecer_expresion("aturdida")
+		av_obj.scale = Vector3.ONE
+		var tw_fly := create_tween().set_parallel(true)
+		tw_fly.tween_property(av_obj, "position:x", pos_detras_silla.x, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_fly.tween_property(av_obj, "position:z", pos_detras_silla.z, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_fly.tween_property(av_obj, "rotation_degrees:x", -16.0, 0.50)
+		var tw_arc := create_tween()
+		tw_arc.tween_property(av_obj, "position:y", pos_obj.y + 0.45, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_arc.tween_property(av_obj, "position:y", 0.0, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+	camara.fov = 56.0
+	camara.position = pos_obj + dir_centro_vic * 1.70 + lado_vic * 0.70 + Vector3(0.0, 1.05, 0.0)
+	camara.look_at(pos_detras_silla + Vector3(0.0, 0.50, 0.0), Vector3.UP)
+	var tw_sh := create_tween()
+	tw_sh.tween_method(func(_t: float):
+		camara.h_offset = randf_range(-0.04, 0.04)
+		camara.v_offset = randf_range(-0.04, 0.04)
+	, 0.0, 1.0, 0.40)
+	tw_sh.tween_callback(func():
+		camara.h_offset = 0.0
+		camara.v_offset = 0.0
+	)
+	await get_tree().create_timer(1.1).timeout
+
+	# Limpiar avatar temporal del ejecutor si era local; el objetivo local pasa a espectador tras esto
+	if av_temp_port and is_instance_valid(av_temp_port):
+		av_temp_port.queue_free()
+	if av_temp_obj and is_instance_valid(av_temp_obj):
+		avatares[pid_objetivo] = av_temp_obj
+
+	# Devolver la cámara de cada jugador a su punto de vista original
+	camara.position = cam_pos_ini
+	camara.fov = cam_fov_ini
+	if not modo_espectador:
+		yaw_offset = 0.0
+		pitch_offset = -0.34
 		_aplicar_rotacion_camara()
-		await _efecto_flashazo_impacto_local()
 	else:
-		var pos_detras_silla := Vector3(pos_obj.x + dir_ej_a_vic.x * 1.35, 0.0, pos_obj.z + dir_ej_a_vic.z * 1.35)
-		if av_obj and is_instance_valid(av_obj):
-			av_obj.establecer_sentado(false)
-			av_obj.establecer_animacion("t_pose")
-			av_obj.establecer_expresion("aturdida")
-			av_obj.scale = Vector3.ONE
-			var tw_fly := create_tween().set_parallel(true)
-			tw_fly.tween_property(av_obj, "position:x", pos_detras_silla.x, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw_fly.tween_property(av_obj, "position:z", pos_detras_silla.z, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw_fly.tween_property(av_obj, "rotation_degrees:x", -16.0, 0.50)
-			var tw_arc := create_tween()
-			tw_arc.tween_property(av_obj, "position:y", pos_obj.y + 0.45, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw_arc.tween_property(av_obj, "position:y", 0.0, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		camara.look_at(Vector3(0.0, 0.96, 0.0), Vector3.UP)
 
-		if not modo_espectador:
-			camara.fov = 58.0
-			camara.position = pos_obj - dir_ej_a_vic * 2.1 + lado_ej * 1.35 + Vector3(0.0, 1.35, 0.0)
-			camara.look_at(pos_detras_silla + Vector3(0.0, 0.55, 0.0), Vector3.UP)
-			var tw_sh := create_tween()
-			tw_sh.tween_method(func(_t: float):
-				camara.h_offset = randf_range(-0.04, 0.04)
-				camara.v_offset = randf_range(-0.04, 0.04)
-			, 0.0, 1.0, 0.40)
-			tw_sh.tween_callback(func():
-				camara.h_offset = 0.0
-				camara.v_offset = 0.0
-			)
-		await get_tree().create_timer(1.1).timeout
-
-		if not modo_espectador:
-			camara.position = cam_pos_ini
-			camara.fov = cam_fov_ini
-			_aplicar_rotacion_camara()
+func _lanzar_chispas_finisher(pos: Vector3, col: Color, cant: int):
+	var p := CPUParticles3D.new()
+	p.position = pos
+	p.amount = cant
+	p.lifetime = 0.45
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.spread = 180.0
+	p.initial_velocity_min = 1.8
+	p.initial_velocity_max = 4.6
+	var sm := SphereMesh.new()
+	sm.radius = 0.026
+	sm.height = 0.052
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.material = mat
+	p.mesh = sm
+	contenedor_particulas.add_child(p)
+	p.emitting = true
+	get_tree().create_timer(0.8).timeout.connect(func():
+		if is_instance_valid(p):
+			p.queue_free()
+	)
 
 func _animar_eliminacion_t_pose_vuelo(av_obj: Node3D, pos_port: Vector3, pos_obj: Vector3):
 	av_obj.establecer_animacion("t_pose")
