@@ -440,6 +440,30 @@ func _input(event: InputEvent):
 		_yaw_libre -= event.relative.x * 0.008
 		_pitch_libre = clampf(_pitch_libre - event.relative.y * 0.008, -1.1, 0.35)
 
+func _girar_avatares_hacia(punto: Vector3, dur: float = 0.40, excluir_idx: int = -1):
+	var tw := create_tween().set_parallel(true)
+	for i in range(_avatares.size()):
+		if i == excluir_idx:
+			continue
+		var av := _avatares[i]
+		if not is_instance_valid(av) or not av.visible:
+			continue
+		var pos_a: Vector3 = _posiciones_asientos[i]["pos"]
+		var d := Vector3(punto.x - pos_a.x, 0.0, punto.z - pos_a.z)
+		if d.length() < 0.05:
+			continue
+		var ang := atan2(d.x, d.z)
+		tw.tween_property(av.modelo_raiz, "rotation:y", ang, dur).set_trans(Tween.TRANS_SINE)
+
+func _restaurar_rotacion_avatares(dur: float = 0.40):
+	var tw := create_tween().set_parallel(true)
+	for i in range(_avatares.size()):
+		var av := _avatares[i]
+		if not is_instance_valid(av) or not av.visible:
+			continue
+		var rot_base := float(_posiciones_asientos[i]["rot_y"])
+		tw.tween_property(av.modelo_raiz, "rotation:y", rot_base, dur).set_trans(Tween.TRANS_SINE)
+
 func secuencia_aviso_1():
 	_restaurar_escena()
 	await get_tree().process_frame
@@ -449,31 +473,35 @@ func secuencia_aviso_1():
 	_lbl_estado.text = "AVISO 1 (3 vidas): Pyke acechando en el agua (Spell 2)..."
 
 	_reproducir_sfx("res://assets/sfx/Pyke_Original_W_SFX_0.ogg", -4.0)
+	var pos_inicial_agua := Vector3(cos(-PI * 0.45) * 8.4, -0.45, sin(-PI * 0.45) * 7.6)
 	if is_instance_valid(_pyke_nodo):
 		_pyke_nodo.visible = true
 		_establecer_apariencia_pyke(true)
 		_configurar_superficies_pyke(false, false)
 		_pyke_ang_agua = -PI * 0.45
-		_pyke_nodo.position = Vector3(cos(_pyke_ang_agua) * 8.4, -0.45, sin(_pyke_ang_agua) * 7.6)
+		_pyke_nodo.position = pos_inicial_agua
 		_reproducir_anim_pyke("Spell2_Move", true)
 		_pyke_nadando = true
 
 	for av in _avatares:
 		if is_instance_valid(av):
 			av.establecer_expresion("sorpresa")
+	_girar_avatares_hacia(pos_inicial_agua, 0.45)
 
 	if not _camara_libre:
 		_camara.fov = 60.0
 		_camara.position = Vector3(3.6, 4.6, 3.6)
 		_camara.look_at(Vector3(0.0, 0.55, 0.0), Vector3.UP)
-		await get_tree().create_timer(4.2).timeout
-	else:
-		await get_tree().create_timer(4.2).timeout
+	await get_tree().create_timer(4.2).timeout
 	if mi_seq != _seq_id: return
 
 	_pyke_nadando = false
 	if is_instance_valid(_pyke_nodo):
 		_pyke_nodo.visible = false
+	_restaurar_rotacion_avatares(0.42)
+	for av in _avatares:
+		if is_instance_valid(av):
+			av.establecer_expresion("normal")
 	_reproduciendo = false
 	_lbl_estado.text = "Aviso 1 terminado. [R] Restaurar | Prueba Aviso 2 o Ejecución."
 
@@ -483,7 +511,7 @@ func secuencia_aviso_2():
 	_seq_id += 1
 	var mi_seq := _seq_id
 	_reproduciendo = true
-	_lbl_estado.text = "AVISO 2 (2 vidas): Marca X y Pyke en el mar (Taunt -> Taunt Loop)..."
+	_lbl_estado.text = "AVISO 2 (2 vidas): Marca X y Pyke fijando objetivo..."
 
 	var pos_vic: Vector3 = _posiciones_asientos[_objetivo_idx]["pos"]
 	var av_vic := _avatares[_objetivo_idx]
@@ -492,7 +520,7 @@ func secuencia_aviso_2():
 	if is_instance_valid(av_vic):
 		av_vic.establecer_expresion("impacto")
 
-	# Pyke alejado en el mar lateral ejecutando Taunt_Base y quedándose en Taunt (loop) sin W_SFX_1
+	# Pyke alejado en el mar lateral ejecutando Taunt_Base -> Taunt_loop
 	var pos_pyke_agua := _obtener_punto_mar_lateral(pos_vic)
 	if is_instance_valid(_pyke_nodo):
 		_pyke_nodo.visible = true
@@ -502,7 +530,8 @@ func secuencia_aviso_2():
 		_pyke_nodo.look_at(pos_vic, Vector3.UP)
 		_pyke_nodo.rotate_y(PI)
 
-	_reproducir_sfx("res://assets/sfx/pyke_mark_%d.ogg" % randi_range(1, 5), -1.0)
+	_girar_avatares_hacia(pos_pyke_agua, 0.42)
+	var asp_mark := _reproducir_sfx("res://assets/sfx/pyke_mark_%d.ogg" % randi_range(1, 5), -1.0)
 
 	if not _camara_libre:
 		_camara.fov = 52.0
@@ -513,9 +542,20 @@ func secuencia_aviso_2():
 
 	await _esperar_anim_pyke("Taunt_Base", 1.15)
 	if mi_seq != _seq_id: return
-	_reproducir_anim_pyke("Taunt", true, 1.0)
+	_reproducir_anim_pyke("Taunt_loop", true, 1.0)
+
+	# Esperar exactamente a que termine la línea de voz para ocultar a Pyke y volver a la partida
+	if asp_mark and is_instance_valid(asp_mark) and asp_mark.playing:
+		await asp_mark.finished
+		if mi_seq != _seq_id: return
+
+	if is_instance_valid(_pyke_nodo):
+		_pyke_nodo.visible = false
+	_restaurar_rotacion_avatares(0.42)
+	if is_instance_valid(av_vic):
+		av_vic.establecer_expresion("normal")
 	_reproduciendo = false
-	_lbl_estado.text = "Pyke fijando en Taunt Loop (marca X activa). Pulsa [ESPACIO] para Ejecución."
+	_lbl_estado.text = "Fijación terminada (Pyke oculto, marca X activa). Pulsa [ESPACIO] para Ejecución."
 
 func secuencia_ejecucion():
 	_restaurar_escena()
@@ -544,13 +584,9 @@ func secuencia_ejecucion():
 		_pyke_nodo.rotate_y(PI)
 
 	_reproducir_sfx("res://assets/sfx/Pyke_Original_W_SFX_0.ogg", -3.0)
+	_girar_avatares_hacia(pos_pyke_agua, 0.40)
 	if is_instance_valid(av_vic):
 		av_vic.establecer_expresion("sorpresa")
-		var rot_base := float(_posiciones_asientos[_objetivo_idx]["rot_y"])
-		var tw_look := create_tween()
-		tw_look.tween_property(av_vic.modelo_raiz, "rotation:y", rot_base + 0.72, 0.38).set_trans(Tween.TRANS_SINE)
-		tw_look.tween_property(av_vic.modelo_raiz, "rotation:y", rot_base - 0.72, 0.52).set_trans(Tween.TRANS_SINE)
-		tw_look.tween_property(av_vic.modelo_raiz, "rotation:y", rot_base, 0.35).set_trans(Tween.TRANS_SINE)
 
 	if not _camara_libre:
 		_camara.fov = 54.0
@@ -566,8 +602,14 @@ func secuencia_ejecucion():
 	# FASE 2: Suena Pyke_Original_W_SFX_1.ogg hasta terminar y aparece la marca X abisal antes del Respawn
 	_lbl_estado.text = "EJECUCIÓN 2/3: Acecho invisible (W_SFX_1) y marca X..."
 	var asp_w1 := _reproducir_sfx("res://assets/sfx/Pyke_Original_W_SFX_1.ogg", -2.5)
+	_girar_avatares_hacia(pos_vic, 0.42, _objetivo_idx)
 	if is_instance_valid(av_vic):
 		av_vic.establecer_expresion("impacto")
+		var rot_base := float(_posiciones_asientos[_objetivo_idx]["rot_y"])
+		var tw_look := create_tween()
+		tw_look.tween_property(av_vic.modelo_raiz, "rotation:y", rot_base + 0.72, 0.38).set_trans(Tween.TRANS_SINE)
+		tw_look.tween_property(av_vic.modelo_raiz, "rotation:y", rot_base - 0.72, 0.52).set_trans(Tween.TRANS_SINE)
+		tw_look.tween_property(av_vic.modelo_raiz, "rotation:y", rot_base, 0.35).set_trans(Tween.TRANS_SINE)
 	if not _camara_libre:
 		_camara.fov = 56.0
 		_camara.position = pos_vic + dir_centro_vic * 2.6 + lado_vic * 1.45 + Vector3(0.0, 1.75, 0.0)
@@ -633,13 +675,13 @@ func secuencia_ejecucion():
 	if mi_seq != _seq_id: return
 
 	_reproducir_sfx("res://assets/sfx/pyke-sonido.mp3", 1.5)
-	var vo_idx := randi_range(1, 6)
-	_reproducir_sfx("res://assets/sfx/pyke_vo_%d.ogg" % vo_idx, 0.0)
 
 	await _esperar_anim_pyke("Spell4", 1.15)
 	if mi_seq != _seq_id: return
 
 	_reproducir_anim_pyke("Spell4_Hit_nomove", false, 1.2)
+	var vo_idx := randi_range(1, 6)
+	_reproducir_sfx("res://assets/sfx/pyke_vo_%d.ogg" % vo_idx, 0.0)
 
 	# Efecto visual de tajo, géiser X, corona de agua y gotas abisales al caer
 	var mat_geiser := ShaderMaterial.new()
@@ -704,9 +746,10 @@ func secuencia_victoria():
 	var av_vic := _avatares[_objetivo_idx]
 	var opuesto_idx := (_objetivo_idx + 2) % 4
 	var pos_opuesto: Vector3 = _posiciones_asientos[opuesto_idx]["pos"]
-	var av_op := _avatares[opuesto_idx]
-	if is_instance_valid(av_op):
-		av_op.visible = false
+	var dir_op := Vector3(pos_opuesto.x, 0.0, pos_opuesto.z).normalized()
+	# Pyke en el borde de la plataforma del muelle detrás del jugador opuesto (sin ocultarlo)
+	var pos_borde_pyke := dir_op * 3.05
+	pos_borde_pyke.y = 0.05
 
 	if is_instance_valid(av_vic):
 		av_vic.establecer_expresion("feliz")
@@ -716,17 +759,17 @@ func secuencia_victoria():
 		_pyke_nodo.visible = true
 		_establecer_apariencia_pyke(false)
 		_configurar_superficies_pyke(false, false)
-		_pyke_nodo.position = Vector3(pos_opuesto.x, 0.78, pos_opuesto.z)
-		_pyke_nodo.look_at(Vector3(pos_vic.x, 0.78, pos_vic.z), Vector3.UP)
+		_pyke_nodo.position = pos_borde_pyke
+		_pyke_nodo.look_at(Vector3(pos_vic.x, pos_borde_pyke.y, pos_vic.z), Vector3.UP)
 		_pyke_nodo.rotate_y(PI)
 		_reproducir_anim_pyke("Idle1", true, 1.0)
 
 	if not _camara_libre:
-		_camara.fov = 50.0
+		_camara.fov = 52.0
 		var dir_vic := Vector3(pos_vic.x, 0.0, pos_vic.z).normalized()
 		var lado := Vector3(-dir_vic.z, 0.0, dir_vic.x)
-		_camara.position = pos_vic + lado * 1.45 + Vector3(0.0, 1.55, 0.0)
-		_camara.look_at(Vector3(0.0, 1.15, 0.0) + pos_opuesto * 0.35, Vector3.UP)
+		_camara.position = pos_vic + lado * 1.55 + Vector3(0.0, 1.70, 0.0)
+		_camara.look_at(Vector3(pos_borde_pyke.x * 0.55, 1.05, pos_borde_pyke.z * 0.55), Vector3.UP)
 
 	var player_voz := _reproducir_sfx("res://assets/sfx/pyke_win_%d.ogg" % randi_range(1, 5), -0.5)
 	await get_tree().create_timer(0.85).timeout
@@ -735,7 +778,7 @@ func secuencia_victoria():
 	# Soltar bolsa con monedas de oro sobre la mesa frente al jugador ganador
 	var bolsa := _crear_bolsa_oro()
 	_contenedor_vfx.add_child(bolsa)
-	var pos_inicio_bolsa := Vector3(pos_opuesto.x * 0.72, 1.45, pos_opuesto.z * 0.72)
+	var pos_inicio_bolsa := Vector3(pos_borde_pyke.x * 0.65, 1.45, pos_borde_pyke.z * 0.65)
 	var pos_fin_bolsa := Vector3(pos_vic.x * 0.42, 0.99, pos_vic.z * 0.42)
 	bolsa.position = pos_inicio_bolsa
 	bolsa.scale = Vector3.ONE * 0.65
@@ -744,11 +787,11 @@ func secuencia_victoria():
 	tw_bolsa.tween_method(func(t: float):
 		if not is_instance_valid(bolsa): return
 		var p := pos_inicio_bolsa.lerp(pos_fin_bolsa, t)
-		p.y += sin(t * PI) * 0.55
+		p.y += sin(t * PI) * 0.65
 		bolsa.position = p
 		bolsa.rotation.y = t * TAU * 0.75
 		bolsa.scale = Vector3.ONE * lerpf(0.65, 1.0, t)
-	, 0.0, 1.0, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	, 0.0, 1.0, 0.70).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	await tw_bolsa.finished
 	if mi_seq != _seq_id: return
@@ -764,13 +807,16 @@ func secuencia_victoria():
 		await get_tree().create_timer(1.8).timeout
 	if mi_seq != _seq_id: return
 
-	# Pyke vuelve al agua con Recall_Enter y desaparece
-	_reproducir_sfx("res://assets/sfx/Pyke_Original_W_SFX_0.ogg", -4.0)
+	# Pyke se retira con animación Death y diálogo 3:54-3:58 desapareciendo lentamente en el agua
+	_reproducir_sfx("res://assets/sfx/pyke_retreat.ogg", -0.5)
 	if is_instance_valid(_pyke_nodo):
-		_configurar_superficies_pyke(false, true)
-		var tw_bajar := create_tween()
-		tw_bajar.tween_property(_pyke_nodo, "position:y", -1.1, 1.35).set_delay(0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		await _esperar_anim_pyke("Recall_Enter", 1.15)
+		_configurar_superficies_pyke(false, false)
+		var pos_agua_ret := dir_op * 3.85
+		var tw_ret := create_tween().set_parallel(true)
+		tw_ret.tween_property(_pyke_nodo, "position:x", pos_agua_ret.x, 1.9).set_trans(Tween.TRANS_SINE)
+		tw_ret.tween_property(_pyke_nodo, "position:z", pos_agua_ret.z, 1.9).set_trans(Tween.TRANS_SINE)
+		tw_ret.tween_property(_pyke_nodo, "position:y", -1.65, 2.2).set_delay(0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		await _esperar_anim_pyke("Death", 1.0)
 		if mi_seq != _seq_id: return
 		_pyke_nodo.visible = false
 

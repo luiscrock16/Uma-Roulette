@@ -2252,6 +2252,10 @@ func rpc_ejecutar_disparo(pid_tirador: int, pid_portador: int, pid_objetivo: int
 		if is_instance_valid(lbl): lbl.visible = false
 	_limpiar_texto_inferior()
 	idx_turno = nuevo_idx_turno
+	var vidas_antes_local := int(estado_jugadores[pid_objetivo]["vidas"])
+	var fijacion_pyke_agua := (escenario_actual == "AGUAS_TURBIAS" and not ejecutado_pyke and not aviso_pyke_agua and vidas_antes_local > 2 and vidas_restantes == 2)
+	if fijacion_pyke_agua:
+		camara_bloqueada_disparo = true
 	# Si será ejecutado por Pyke, mostrar primero 1 vida restante tras el disparo durante la tensión previa
 	estado_jugadores[pid_objetivo]["vidas"] = 1 if ejecutado_pyke else vidas_restantes
 
@@ -2418,6 +2422,19 @@ func rpc_ejecutar_disparo(pid_tirador: int, pid_portador: int, pid_objetivo: int
 			, 0.0, 1.0, 0.42).set_trans(Tween.TRANS_SINE)
 			await tw_av_back.finished
 
+	if fijacion_pyke_agua and habitacion_spica and habitacion_spica.has_method("animar_fijacion_pyke"):
+		await habitacion_spica.animar_fijacion_pyke(pos_obj, avatares, posiciones_asientos, mi_id_asiento, cb_enfocar_pyke)
+		if not modo_espectador:
+			var yaw_fij_ini := yaw_offset
+			var pitch_fij_ini := pitch_offset
+			var tw_fij_back := create_tween()
+			tw_fij_back.tween_method(func(tv: float):
+				yaw_offset = lerpf(yaw_fij_ini, 0.0, tv)
+				pitch_offset = lerpf(pitch_fij_ini, -0.34, tv)
+				_aplicar_rotacion_camara()
+			, 0.0, 1.0, 0.42).set_trans(Tween.TRANS_SINE)
+			await tw_fij_back.finished
+
 	if ejecutado_pyke and habitacion_spica and habitacion_spica.has_method("animar_ejecucion_pyke"):
 		lbl_sub_top.text = ""
 		habitacion_spica.actualizar_marca_jugador(pid_objetivo, pos_obj, false)
@@ -2428,7 +2445,11 @@ func rpc_ejecutar_disparo(pid_tirador: int, pid_portador: int, pid_objetivo: int
 			cb_enfocar_pyke,
 			pid_objetivo == mi_id_asiento,
 			camara,
-			func(): _activar_vista_espectador()
+			func(): _activar_vista_espectador(),
+			avatares,
+			posiciones_asientos,
+			mi_id_asiento,
+			pid_objetivo
 		)
 		estado_jugadores[pid_objetivo]["vidas"] = 0
 		lbl_sub_top.text = "MODO ESPECTADOR" if modo_espectador else ""
@@ -2464,6 +2485,9 @@ func rpc_ejecutar_disparo(pid_tirador: int, pid_portador: int, pid_objetivo: int
 		var av_gan = avatares.get(id_gan)
 		if av_gan and is_instance_valid(av_gan):
 			av_gan.animar_victoria()
+		if escenario_actual == "AGUAS_TURBIAS" and habitacion_spica and habitacion_spica.has_method("animar_victoria_pyke"):
+			var pos_gan: Vector3 = posiciones_asientos.get(id_gan, {}).get("pos", Vector3.ZERO)
+			await habitacion_spica.animar_victoria_pyke(pos_gan, avatares, posiciones_asientos, mi_id_asiento, cb_enfocar_pyke)
 		lbl_ganador.text = "GANADORA: %s" % estado_jugadores[id_gan]["nombre"].to_upper()
 		panel_fin.visible = true
 		return

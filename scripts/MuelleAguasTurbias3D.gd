@@ -8,6 +8,10 @@ extends Node3D
 const SHADER_AGUA = preload("res://shaders/agua_aguasturbias.gdshader")
 const SHADER_BRUMA = preload("res://shaders/niebla_puerto.gdshader")
 const PYKE_VFX_SCRIPT = preload("res://scripts/PykeEjecucionVFX.gd")
+const ESCENA_PYKE_GLB = preload("res://assets/extras/pyke.glb")
+const ESCENA_VFX_GLB = preload("res://assets/models/pyke_ejecucion_vfx.glb")
+const SHADER_MARCA_X = preload("res://shaders/pyke_marca_x.gdshader")
+const SHADER_TAJO = preload("res://shaders/pyke_tajo_ejecucion.gdshader")
 
 const BGM_TRAMOS := [
 	"res://assets/bgm/bgm_aguasturbias_1.ogg",
@@ -30,6 +34,12 @@ var _mats_bruma: Array[ShaderMaterial] = []
 
 var _pyke: Node3D = null
 var _pyke_brazo_der: Node3D = null
+var _pyke_3d: Node3D = null
+var _pyke_anim: AnimationPlayer = null
+var _pyke_meshes: Array[MeshInstance3D] = []
+var _mat_oculto: StandardMaterial3D = null
+var _pyke_nadando: bool = false
+var _pyke_ang_agua: float = 0.0
 var _pyke_en_ejecucion: bool = false
 
 var _movimientos_agua: Array[Dictionary] = []
@@ -90,6 +100,21 @@ func _enlazar_nodos_escena():
 		_pyke.visible = false
 		_pyke_brazo_der = _pyke.get_node_or_null("BrazoDer") as Node3D
 
+	if ESCENA_PYKE_GLB:
+		_pyke_3d = ESCENA_PYKE_GLB.instantiate()
+		_pyke_3d.name = "Pyke3DJuego"
+		_pyke_3d.scale = Vector3.ONE * 1.25
+		_pyke_3d.visible = false
+		add_child(_pyke_3d)
+		_pyke_anim = _pyke_3d.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		_mat_oculto = StandardMaterial3D.new()
+		_mat_oculto.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_oculto.albedo_color = Color(0.0, 0.0, 0.0, 0.0)
+		_mat_oculto.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_pyke_meshes.clear()
+		_recolectar_meshes_pyke(_pyke_3d)
+		_configurar_superficies_pyke(false, false)
+
 	_movimientos_agua.clear()
 	var nodo_mov := get_node_or_null("MovimientosAgua")
 	if nodo_mov:
@@ -145,6 +170,14 @@ func _construir_capas_bruma_puerto():
 
 func _process(delta: float):
 	_tiempo_anim += delta
+
+	if _pyke_nadando and is_instance_valid(_pyke_3d):
+		_pyke_ang_agua += delta * 0.72
+		var pos_nueva := Vector3(cos(_pyke_ang_agua) * 8.4, -0.45, sin(_pyke_ang_agua) * 7.6)
+		var dir_n := pos_nueva - _pyke_3d.position
+		_pyke_3d.position = pos_nueva
+		if dir_n.length() > 0.002:
+			_pyke_3d.rotation.y = atan2(dir_n.x, dir_n.z)
 
 	# Movimientos en el agua (aletas y estelas espectrales alrededor del muelle)
 	for m in _movimientos_agua:
@@ -217,14 +250,14 @@ func actualizar_marca_jugador(pid: int, pos_asiento: Vector3, mostrar: bool, cri
 	marca.position = Vector3(pos_asiento.x, 2.08, pos_asiento.z)
 	marca.visible = true
 	marca.set_meta("critica", critica)
-	if (not critica and era_crit) or (critica and not era_crit):
-		var ruta_sfx := "res://assets/sfx/Pyke_Original_W_SFX_1.ogg" if critica else "res://assets/sfx/Pyke_Original_W_SFX_0.ogg"
+	if not critica and era_crit:
+		var ruta_sfx := "res://assets/sfx/Pyke_Original_W_SFX_0.ogg"
 		if ResourceLoader.exists(ruta_sfx):
 			var s := load(ruta_sfx) as AudioStream
 			if s:
 				var asp := AudioStreamPlayer.new()
 				asp.stream = s
-				asp.volume_db = -8.5 if critica else -8.0
+				asp.volume_db = -8.0
 				if AudioServer.get_bus_index("SFX") >= 0: asp.bus = "SFX"
 				add_child(asp)
 				asp.finished.connect(asp.queue_free)
@@ -422,42 +455,349 @@ func _spawn_particulas_espectrales(pos: Vector3, col: Color, cant: int = 20):
 	p.emitting = true
 	get_tree().create_timer(0.8).timeout.connect(p.queue_free)
 
+func _recolectar_meshes_pyke(n: Node):
+	if n is MeshInstance3D:
+		_pyke_meshes.append(n)
+	for c in n.get_children():
+		_recolectar_meshes_pyke(c)
+
+func _configurar_superficies_pyke(mostrar_scroll: bool, mostrar_nensi: bool):
+	for mi in _pyke_meshes:
+		if not is_instance_valid(mi) or not mi.mesh:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			var sn := str(mi.mesh.surface_get_name(s))
+			if sn == "Pyke_Base_Scroll_Mat":
+				mi.set_surface_override_material(s, null if mostrar_scroll else _mat_oculto)
+			elif sn == "Pyke_Base_Nensi_Mat":
+				mi.set_surface_override_material(s, null if mostrar_nensi else _mat_oculto)
+
+func _establecer_apariencia_pyke(espectral: bool):
+	for mi in _pyke_meshes:
+		if not is_instance_valid(mi): continue
+		mi.transparency = 0.42 if espectral else 0.0
+
+func _reproducir_anim_pyke(nombre: String, loop: bool = false, vel: float = 1.0):
+	if not is_instance_valid(_pyke_anim):
+		return
+	if _pyke_anim.has_animation(nombre):
+		var anim := _pyke_anim.get_animation(nombre)
+		anim.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+		_pyke_anim.speed_scale = vel
+		_pyke_anim.play(nombre)
+
+func _esperar_anim_pyke(nombre: String, vel: float = 1.0) -> void:
+	if not is_instance_valid(_pyke_anim) or not _pyke_anim.has_animation(nombre):
+		return
+	_reproducir_anim_pyke(nombre, false, vel)
+	while is_instance_valid(_pyke_anim) and _pyke_anim.is_playing() and _pyke_anim.current_animation == nombre:
+		var anim_fin: StringName = await _pyke_anim.animation_finished
+		if anim_fin == StringName(nombre):
+			break
+
+func _reproducir_sfx_muelle(ruta: String, vol_db: float = -3.0) -> AudioStreamPlayer:
+	if not ResourceLoader.exists(ruta):
+		return null
+	var st := load(ruta) as AudioStream
+	if not st:
+		return null
+	var asp := AudioStreamPlayer.new()
+	asp.stream = st
+	asp.volume_db = vol_db
+	if AudioServer.get_bus_index("SFX") >= 0: asp.bus = "SFX"
+	add_child(asp)
+	asp.finished.connect(asp.queue_free)
+	asp.play()
+	return asp
+
+func _obtener_punto_mar_lateral(pos_ref: Vector3) -> Vector3:
+	var signo_x := 1.0 if pos_ref.x >= 0.0 else -1.0
+	if absf(pos_ref.x) < 0.5:
+		signo_x = 1.0 if (int(round(pos_ref.z)) % 2 == 0) else -1.0
+	return Vector3(signo_x * 8.4, -0.30, clampf(pos_ref.z, -2.5, 2.5))
+
+func _girar_jugadores_hacia(avatares: Dictionary, posiciones_asientos: Dictionary, mi_id_asiento: int, punto: Vector3, dur: float = 0.40, excluir_pid: int = -1, on_enfocar_punto: Callable = Callable()):
+	if on_enfocar_punto.is_valid():
+		on_enfocar_punto.call(punto + Vector3(0.0, 0.70, 0.0), dur)
+	var tw := create_tween().set_parallel(true)
+	for pid in avatares.keys():
+		if int(pid) == mi_id_asiento or int(pid) == excluir_pid:
+			continue
+		var av = avatares.get(pid)
+		if av and is_instance_valid(av) and av.visible and av.has_node("ModeloRaiz"):
+			var mr: Node3D = av.get_node("ModeloRaiz")
+			var pos_a: Vector3 = posiciones_asientos.get(pid, {}).get("pos", Vector3.ZERO)
+			var d := Vector3(punto.x - pos_a.x, 0.0, punto.z - pos_a.z)
+			if d.length() > 0.05:
+				tw.tween_property(mr, "rotation:y", atan2(d.x, d.z), dur).set_trans(Tween.TRANS_SINE)
+
+func _restaurar_rot_jugadores(avatares: Dictionary, posiciones_asientos: Dictionary, mi_id_asiento: int, dur: float = 0.40):
+	var tw := create_tween().set_parallel(true)
+	for pid in avatares.keys():
+		if int(pid) == mi_id_asiento:
+			continue
+		var av = avatares.get(pid)
+		if av and is_instance_valid(av) and av.visible and av.has_node("ModeloRaiz"):
+			var mr: Node3D = av.get_node("ModeloRaiz")
+			var rot_orig := float(posiciones_asientos.get(pid, {}).get("rot_y", 0.0))
+			tw.tween_property(mr, "rotation:y", rot_orig, dur).set_trans(Tween.TRANS_SINE)
+
 func animar_aviso_pyke_agua(
 	avatares: Dictionary,
 	posiciones_asientos: Dictionary,
 	mi_id_asiento: int,
 	on_enfocar_punto: Callable = Callable()
 ):
-	if not _pyke or _pyke_en_ejecucion:
+	if not _pyke_3d or _pyke_en_ejecucion:
 		return
 	_pyke_en_ejecucion = true
-	await PYKE_VFX_SCRIPT.ejecutar_aviso_agua(
-		self, _pyke, avatares, posiciones_asientos, mi_id_asiento, on_enfocar_punto
-	)
+	_reproducir_sfx_muelle("res://assets/sfx/Pyke_Original_W_SFX_0.ogg", -4.0)
+	_pyke_ang_agua = -PI * 0.45
+	var pos_ini := Vector3(cos(_pyke_ang_agua) * 8.4, -0.45, sin(_pyke_ang_agua) * 7.6)
+	_pyke_3d.position = pos_ini
+	_establecer_apariencia_pyke(true)
+	_configurar_superficies_pyke(false, false)
+	_pyke_3d.visible = true
+	_reproducir_anim_pyke("Spell2_Move", true, 1.0)
+	_pyke_nadando = true
+
+	for pid in avatares.keys():
+		var av = avatares.get(pid)
+		if av and is_instance_valid(av) and av.has_method("establecer_expresion"):
+			av.establecer_expresion("sorpresa")
+	_girar_jugadores_hacia(avatares, posiciones_asientos, mi_id_asiento, pos_ini, 0.45, -1, on_enfocar_punto)
+
+	await get_tree().create_timer(3.6).timeout
+	_pyke_nadando = false
+	if is_instance_valid(_pyke_3d):
+		_pyke_3d.visible = false
+	_restaurar_rot_jugadores(avatares, posiciones_asientos, mi_id_asiento, 0.42)
+	for pid in avatares.keys():
+		var av = avatares.get(pid)
+		if av and is_instance_valid(av) and av.has_method("establecer_expresion"):
+			av.establecer_expresion("normal")
+	_pyke_en_ejecucion = false
+
+func animar_fijacion_pyke(
+	pos_objetivo: Vector3,
+	avatares: Dictionary,
+	posiciones_asientos: Dictionary,
+	mi_id_asiento: int,
+	on_enfocar_punto: Callable = Callable()
+):
+	if not _pyke_3d or _pyke_en_ejecucion:
+		return
+	_pyke_en_ejecucion = true
+	var pos_pyke_agua := _obtener_punto_mar_lateral(pos_objetivo)
+	_pyke_3d.visible = true
+	_establecer_apariencia_pyke(false)
+	_configurar_superficies_pyke(true, false)
+	_pyke_3d.position = pos_pyke_agua
+	_pyke_3d.look_at(pos_objetivo, Vector3.UP)
+	_pyke_3d.rotate_y(PI)
+
+	_girar_jugadores_hacia(avatares, posiciones_asientos, mi_id_asiento, pos_pyke_agua, 0.42, -1, on_enfocar_punto)
+	var asp_mark := _reproducir_sfx_muelle("res://assets/sfx/pyke_mark_%d.ogg" % randi_range(1, 5), -1.0)
+	await _esperar_anim_pyke("Taunt_Base", 1.15)
+	_reproducir_anim_pyke("Taunt_loop", true, 1.0)
+	if asp_mark and is_instance_valid(asp_mark) and asp_mark.playing:
+		await asp_mark.finished
+	if is_instance_valid(_pyke_3d):
+		_pyke_3d.visible = false
+	_restaurar_rot_jugadores(avatares, posiciones_asientos, mi_id_asiento, 0.42)
 	_pyke_en_ejecucion = false
 
 func animar_ejecucion_pyke(
 	pos_objetivo: Vector3,
 	av_objetivo: Node3D = null,
-	tiempo_tension: float = -1.0,
+	_tiempo_tension: float = -1.0,
 	on_enfocar_punto: Callable = Callable(),
 	es_victima_local: bool = false,
 	camara_local: Camera3D = null,
-	on_activar_espectador: Callable = Callable()
+	on_activar_espectador: Callable = Callable(),
+	avatares: Dictionary = {},
+	posiciones_asientos: Dictionary = {},
+	mi_id_asiento: int = -1,
+	pid_objetivo: int = -1
 ):
-	if not _pyke or _pyke_en_ejecucion:
+	if not _pyke_3d or _pyke_en_ejecucion:
 		return
 	_pyke_en_ejecucion = true
-	var t_silencio := tiempo_tension if tiempo_tension >= 3.0 else _rng.randf_range(3.0, 5.0)
-	await PYKE_VFX_SCRIPT.ejecutar_secuencia(
-		self,
-		_pyke,
-		pos_objetivo,
-		av_objetivo,
-		t_silencio,
-		on_enfocar_punto,
-		es_victima_local,
-		camara_local,
-		on_activar_espectador
-	)
+
+	var cont_vfx := Node3D.new()
+	cont_vfx.name = "PykeEjecJuegoVFX"
+	add_child(cont_vfx)
+
+	var pos_pyke_agua := _obtener_punto_mar_lateral(pos_objetivo)
+	_pyke_3d.visible = true
+	_establecer_apariencia_pyke(false)
+	_configurar_superficies_pyke(false, true)
+	_pyke_3d.position = pos_pyke_agua
+	_pyke_3d.look_at(pos_objetivo, Vector3.UP)
+	_pyke_3d.rotate_y(PI)
+
+	# 1. Todos voltean a ver a Pyke sumergirse (Recall_Enter + Nensi + W_SFX_0)
+	_reproducir_sfx_muelle("res://assets/sfx/Pyke_Original_W_SFX_0.ogg", -3.0)
+	_girar_jugadores_hacia(avatares, posiciones_asientos, mi_id_asiento, pos_pyke_agua, 0.40, -1, on_enfocar_punto)
+	await _esperar_anim_pyke("Recall_Enter", 1.55)
+	_pyke_3d.visible = false
+	_configurar_superficies_pyke(false, false)
+
+	# 2. Todos voltean hacia la víctima mientras suena W_SFX_1 y aparece la marca X abisal
+	var asp_w1 := _reproducir_sfx_muelle("res://assets/sfx/Pyke_Original_W_SFX_1.ogg", -2.5)
+	_girar_jugadores_hacia(avatares, posiciones_asientos, mi_id_asiento, pos_objetivo, 0.42, pid_objetivo, on_enfocar_punto)
+	if av_objetivo and is_instance_valid(av_objetivo) and av_objetivo.has_method("establecer_expresion"):
+		av_objetivo.establecer_expresion("impacto")
+	if asp_w1 and asp_w1.stream:
+		await get_tree().create_timer(clampf(asp_w1.stream.get_length(), 1.5, 4.5) * 0.65).timeout
+	else:
+		await get_tree().create_timer(1.5).timeout
+
+	var proto := ESCENA_VFX_GLB.instantiate()
+	proto.visible = false
+	cont_vfx.add_child(proto)
+	var grupo_x := Node3D.new()
+	grupo_x.position = Vector3(pos_objetivo.x * 0.80, 1.00, pos_objetivo.z * 0.80)
+	cont_vfx.add_child(grupo_x)
+	var mat_x1 := ShaderMaterial.new()
+	mat_x1.shader = SHADER_MARCA_X
+	mat_x1.set_shader_parameter("slash_draw", 0.0)
+	var mat_x2 := ShaderMaterial.new()
+	mat_x2.shader = SHADER_MARCA_X
+	mat_x2.set_shader_parameter("slash_draw", 0.0)
+	var bx1 := proto.find_child("BrazoMarcaX_1", true, false) as MeshInstance3D
+	var bx2 := proto.find_child("BrazoMarcaX_2", true, false) as MeshInstance3D
+	for pair in [[bx1, mat_x1], [bx2, mat_x2]]:
+		var orig: MeshInstance3D = pair[0]
+		if orig and orig.mesh:
+			var mi := MeshInstance3D.new()
+			mi.mesh = orig.mesh
+			mi.transform = orig.transform
+			mi.material_override = pair[1]
+			grupo_x.add_child(mi)
+	var tw_x := create_tween()
+	tw_x.tween_method(func(v: float): mat_x1.set_shader_parameter("slash_draw", v), 0.0, 1.0, 0.14).set_trans(Tween.TRANS_CUBIC)
+	tw_x.tween_method(func(v: float): mat_x2.set_shader_parameter("slash_draw", v), 0.0, 1.0, 0.14).set_trans(Tween.TRANS_CUBIC)
+	await tw_x.finished
+	await get_tree().create_timer(0.55).timeout
+
+	# 3. Respawn cortado en 0.96s -> Spell4 -> Spell4_Hit_nomove + voz al final de la animación
+	var dir_centro_vic := Vector3(-pos_objetivo.x, 0.0, -pos_objetivo.z).normalized()
+	var pos_detras := pos_objetivo - dir_centro_vic * 1.05
+	_pyke_3d.visible = true
+	_pyke_3d.position = Vector3(pos_detras.x, 0.30, pos_detras.z)
+	_pyke_3d.look_at(pos_objetivo, Vector3.UP)
+	_pyke_3d.rotate_y(PI)
+	_reproducir_anim_pyke("Respawn", false, 1.0)
+	await get_tree().create_timer(0.96).timeout
+
+	_reproducir_sfx_muelle("res://assets/sfx/pyke-sonido.mp3", 1.5)
+	await _esperar_anim_pyke("Spell4", 1.15)
+
+	_reproducir_anim_pyke("Spell4_Hit_nomove", false, 1.2)
+	_reproducir_sfx_muelle("res://assets/sfx/pyke_vo_%d.ogg" % randi_range(1, 6), 0.0)
+	_reproducir_sfx_muelle("res://assets/sfx/pyke_chapuzon_extendido.ogg", -1.0)
+
+	var pos_abajo := Vector3(pos_objetivo.x, -3.4, pos_objetivo.z)
+	var tw_drop := create_tween().set_parallel(true)
+	tw_drop.tween_property(_pyke_3d, "position", pos_abajo + Vector3(0.0, -0.35, 0.0), 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	if av_objetivo and is_instance_valid(av_objetivo):
+		if av_objetivo.has_method("establecer_animacion"):
+			av_objetivo.establecer_animacion("sentado_dano")
+		tw_drop.tween_property(av_objetivo, "position", pos_abajo, 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	if es_victima_local and camara_local:
+		tw_drop.tween_property(camara_local, "position:y", -2.2, 0.65).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+
+	await get_tree().create_timer(0.75).timeout
+	if es_victima_local and on_activar_espectador.is_valid():
+		on_activar_espectador.call()
+	_pyke_3d.visible = false
+	_restaurar_rot_jugadores(avatares, posiciones_asientos, mi_id_asiento, 0.42)
+	cont_vfx.queue_free()
 	_pyke_en_ejecucion = false
+
+func animar_victoria_pyke(
+	pos_ganador: Vector3,
+	avatares: Dictionary,
+	posiciones_asientos: Dictionary,
+	mi_id_asiento: int,
+	on_enfocar_punto: Callable = Callable()
+):
+	if not _pyke_3d or _pyke_en_ejecucion:
+		return
+	_pyke_en_ejecucion = true
+	var dir_op := Vector3(-pos_ganador.x, 0.0, -pos_ganador.z).normalized()
+	var pos_borde_pyke := dir_op * 3.05
+	pos_borde_pyke.y = 0.05
+
+	_pyke_3d.visible = true
+	_establecer_apariencia_pyke(false)
+	_configurar_superficies_pyke(false, false)
+	_pyke_3d.position = pos_borde_pyke
+	_pyke_3d.look_at(Vector3(pos_ganador.x, pos_borde_pyke.y, pos_ganador.z), Vector3.UP)
+	_pyke_3d.rotate_y(PI)
+	_reproducir_anim_pyke("Idle1", true, 1.0)
+
+	_girar_jugadores_hacia(avatares, posiciones_asientos, mi_id_asiento, pos_borde_pyke, 0.45, -1, on_enfocar_punto)
+	var player_voz := _reproducir_sfx_muelle("res://assets/sfx/pyke_win_%d.ogg" % randi_range(1, 5), -0.5)
+	await get_tree().create_timer(0.85).timeout
+
+	var bolsa := _crear_bolsa_oro_muelle()
+	add_child(bolsa)
+	var pos_ini_b := Vector3(pos_borde_pyke.x * 0.65, 1.45, pos_borde_pyke.z * 0.65)
+	var pos_fin_b := Vector3(pos_ganador.x * 0.42, 0.99, pos_ganador.z * 0.42)
+	bolsa.position = pos_ini_b
+	var tw_b := create_tween()
+	tw_b.tween_method(func(t: float):
+		if not is_instance_valid(bolsa): return
+		var p := pos_ini_b.lerp(pos_fin_b, t)
+		p.y += sin(t * PI) * 0.65
+		bolsa.position = p
+		bolsa.rotation.y = t * TAU * 0.75
+	, 0.0, 1.0, 0.70).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await tw_b.finished
+
+	if player_voz and is_instance_valid(player_voz) and player_voz.playing:
+		await player_voz.finished
+	else:
+		await get_tree().create_timer(1.5).timeout
+
+	_reproducir_sfx_muelle("res://assets/sfx/pyke_retreat.ogg", -0.5)
+	var pos_agua_ret := dir_op * 3.85
+	var tw_ret := create_tween().set_parallel(true)
+	tw_ret.tween_property(_pyke_3d, "position:x", pos_agua_ret.x, 1.9).set_trans(Tween.TRANS_SINE)
+	tw_ret.tween_property(_pyke_3d, "position:z", pos_agua_ret.z, 1.9).set_trans(Tween.TRANS_SINE)
+	tw_ret.tween_property(_pyke_3d, "position:y", -1.65, 2.2).set_delay(0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	await _esperar_anim_pyke("Death", 1.0)
+	_pyke_3d.visible = false
+	_pyke_en_ejecucion = false
+
+func _crear_bolsa_oro_muelle() -> Node3D:
+	var root := Node3D.new()
+	var mat_saco := StandardMaterial3D.new()
+	mat_saco.albedo_color = Color(0.48, 0.30, 0.16)
+	var mat_oro := StandardMaterial3D.new()
+	mat_oro.albedo_color = Color(1.0, 0.82, 0.18)
+	mat_oro.metallic = 0.85
+	mat_oro.emission_enabled = true
+	mat_oro.emission = Color(0.55, 0.40, 0.05)
+	var cuerpo := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.13
+	sm.height = 0.22
+	cuerpo.mesh = sm
+	cuerpo.position = Vector3(0.0, 0.10, 0.0)
+	cuerpo.material_override = mat_saco
+	root.add_child(cuerpo)
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.026
+	cm.bottom_radius = 0.026
+	cm.height = 0.008
+	for i in range(6):
+		var m := MeshInstance3D.new()
+		m.mesh = cm
+		var a := float(i) * (TAU / 6.0)
+		m.position = Vector3(cos(a) * 0.14, 0.006, sin(a) * 0.14)
+		m.material_override = mat_oro
+		root.add_child(m)
+	return root
