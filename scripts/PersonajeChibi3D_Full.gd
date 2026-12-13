@@ -365,38 +365,6 @@ func establecer_animacion(nombre_anim: String):
 			establecer_expresion("triste")
 		"sentado_cadenas_soltar", "sentado_telefono":
 			establecer_expresion("sorpresa")
-		"finisher_brazos_abiertos":
-			_aplicar_falda_reposo(s)
-			_rotar_hueso("Hip", Vector3(0, 0, 0), s)
-			_rotar_hueso("Waist", Vector3(-6.0, 0, 0), s)
-			_rotar_hueso("Chest", Vector3(-8.0, 0, 0), s)
-			_rotar_hueso("Neck", Vector3(0, 0, 0), s)
-			_rotar_hueso("Head", Vector3(-4.0, 0, 0), s)
-			_rotar_hueso("Arm_L", Vector3(-18.0, -14.0, -24.0), s)
-			_rotar_hueso("Elbow_L", Vector3(0, -10.0, -6.0), s)
-			_rotar_hueso("Arm_R", Vector3(-18.0, 14.0, 24.0), s)
-			_rotar_hueso("Elbow_R", Vector3(0, 10.0, 6.0), s)
-			_rotar_hueso("Thigh_L", Vector3(8.0, 0, -6.0), s)
-			_rotar_hueso("Knee_L", Vector3(14.0, 0, 0), s)
-			_rotar_hueso("Thigh_R", Vector3(8.0, 0, 6.0), s)
-			_rotar_hueso("Knee_R", Vector3(14.0, 0, 0), s)
-
-		"finisher_apuntar":
-			_aplicar_falda_reposo(s)
-			_rotar_hueso("Hip", Vector3(0, -16.0, 0), s)
-			_rotar_hueso("Waist", Vector3(6.0, 10.0, 0), s)
-			_rotar_hueso("Chest", Vector3(8.0, 14.0, 0), s)
-			_rotar_hueso("Neck", Vector3(0, -6.0, 0), s)
-			_rotar_hueso("Head", Vector3(4.0, -12.0, 0), s)
-			_rotar_hueso("Arm_L", Vector3(16.0, -24.0, -56.0), s)
-			_rotar_hueso("Elbow_L", Vector3(0, -18.0, -12.0), s)
-			_rotar_hueso("Arm_R", Vector3(-18.0, 74.0, 18.0), s)
-			_rotar_hueso("Elbow_R", Vector3(0, 8.0, 0), s)
-			_rotar_hueso("Thigh_L", Vector3(6.0, 0, -5.0), s)
-			_rotar_hueso("Knee_L", Vector3(8.0, 0, 0), s)
-			_rotar_hueso("Thigh_R", Vector3(-12.0, 0, 5.0), s)
-			_rotar_hueso("Knee_R", Vector3(18.0, 0, 0), s)
-
 		"t_pose":
 			establecer_expresion("aturdida")
 		_:
@@ -789,6 +757,38 @@ func _actualizar_animacion_esqueleto(delta: float):
 			_rotar_hueso("Elbow_L", Vector3(-12.0, -88.0, 12.0), s)
 			_rotar_hueso("Arm_R", Vector3(-38.0, 18.0, -32.0), s)
 			_rotar_hueso("Elbow_R", Vector3(0, 6.0, 0), s)
+
+		"finisher_brazos_abiertos":
+			_aplicar_falda_reposo(s)
+			_rotar_hueso("Hip", Vector3(0, 0, 0), s)
+			_rotar_hueso("Waist", Vector3(-6.0, 0, 0), s)
+			_rotar_hueso("Chest", Vector3(-8.0, 0, 0), s)
+			_rotar_hueso("Neck", Vector3(0, 0, 0), s)
+			_rotar_hueso("Head", Vector3(-4.0, 0, 0), s)
+			_rotar_hueso("Arm_L", Vector3(-18.0, -14.0, -24.0), s)
+			_rotar_hueso("Elbow_L", Vector3(0, -10.0, -6.0), s)
+			_rotar_hueso("Arm_R", Vector3(-18.0, 14.0, 24.0), s)
+			_rotar_hueso("Elbow_R", Vector3(0, 10.0, 6.0), s)
+			_rotar_hueso("Thigh_L", Vector3(8.0, 0, -6.0), s)
+			_rotar_hueso("Knee_L", Vector3(14.0, 0, 0), s)
+			_rotar_hueso("Thigh_R", Vector3(8.0, 0, 6.0), s)
+			_rotar_hueso("Knee_R", Vector3(14.0, 0, 0), s)
+
+		"finisher_apuntar":
+			_aplicar_falda_reposo(s)
+			_rotar_hueso("Hip", Vector3(0, -16.0, 0), s)
+			_rotar_hueso("Waist", Vector3(6.0, 10.0, 0), s)
+			_rotar_hueso("Chest", Vector3(8.0, 14.0, 0), s)
+			_rotar_hueso("Neck", Vector3(0, -6.0, 0), s)
+			_rotar_hueso("Head", Vector3(4.0, -12.0, 0), s)
+			_rotar_hueso("Arm_L", Vector3(16.0, -24.0, -56.0), s)
+			_rotar_hueso("Elbow_L", Vector3(0, -18.0, -12.0), s)
+			_rotar_hueso("Arm_R", Vector3(-18.0, 74.0, 18.0), s)
+			_rotar_hueso("Elbow_R", Vector3(0, 8.0, 0), s)
+			_rotar_hueso("Thigh_L", Vector3(6.0, 0, -5.0), s)
+			_rotar_hueso("Knee_L", Vector3(8.0, 0, 0), s)
+			_rotar_hueso("Thigh_R", Vector3(-12.0, 0, 5.0), s)
+			_rotar_hueso("Knee_R", Vector3(18.0, 0, 0), s)
 
 		"finisher_brazos_abiertos":
 			_aplicar_falda_reposo(s)
