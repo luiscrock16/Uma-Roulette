@@ -320,10 +320,20 @@ func _construir_hud():
 	btn_ejec.pressed.connect(secuencia_ejecucion)
 	hb_ex.add_child(btn_ejec)
 
+	var hb_vic := HBoxContainer.new()
+	hb_vic.add_theme_constant_override("separation", 6)
+	vb.add_child(hb_vic)
+
+	var btn_vic := Button.new()
+	btn_vic.text = "4. VICTORIA (ORO)"
+	btn_vic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_vic.pressed.connect(secuencia_victoria)
+	hb_vic.add_child(btn_vic)
+
 	var btn_res := Button.new()
 	btn_res.text = "RESTAURAR [R]"
 	btn_res.pressed.connect(_restaurar_escena)
-	hb_ex.add_child(btn_res)
+	hb_vic.add_child(btn_res)
 
 	_lbl_estado = Label.new()
 	_lbl_estado.text = "Listo. [C] Cámara libre (arrastrar)"
@@ -491,6 +501,8 @@ func secuencia_aviso_2():
 		_pyke_nodo.position = pos_pyke_agua
 		_pyke_nodo.look_at(pos_vic, Vector3.UP)
 		_pyke_nodo.rotate_y(PI)
+
+	_reproducir_sfx("res://assets/sfx/pyke_mark_%d.ogg" % randi_range(1, 5), -1.0)
 
 	if not _camara_libre:
 		_camara.fov = 52.0
@@ -673,9 +685,179 @@ func secuencia_ejecucion():
 		_pyke_nodo.visible = false
 	if _muelle and _muelle.has_method("actualizar_marca_jugador"):
 		_muelle.actualizar_marca_jugador(_objetivo_idx + 1, pos_vic, false, false)
+	if is_instance_valid(_contenedor_vfx):
+		for c in _contenedor_vfx.get_children():
+			c.queue_free()
 
 	_reproduciendo = false
 	_lbl_estado.text = "Ejecución finalizada. Pulsa [R] para restaurar."
+
+func secuencia_victoria():
+	_restaurar_escena()
+	await get_tree().process_frame
+	_seq_id += 1
+	var mi_seq := _seq_id
+	_reproduciendo = true
+	_lbl_estado.text = "VICTORIA: Pyke entrega el botín de oro al ganador..."
+
+	var pos_vic: Vector3 = _posiciones_asientos[_objetivo_idx]["pos"]
+	var av_vic := _avatares[_objetivo_idx]
+	var opuesto_idx := (_objetivo_idx + 2) % 4
+	var pos_opuesto: Vector3 = _posiciones_asientos[opuesto_idx]["pos"]
+	var av_op := _avatares[opuesto_idx]
+	if is_instance_valid(av_op):
+		av_op.visible = false
+
+	if is_instance_valid(av_vic):
+		av_vic.establecer_expresion("feliz")
+		av_vic.establecer_texto_extra("[GANADOR]")
+
+	if is_instance_valid(_pyke_nodo):
+		_pyke_nodo.visible = true
+		_establecer_apariencia_pyke(false)
+		_configurar_superficies_pyke(false, false)
+		_pyke_nodo.position = Vector3(pos_opuesto.x, 0.78, pos_opuesto.z)
+		_pyke_nodo.look_at(Vector3(pos_vic.x, 0.78, pos_vic.z), Vector3.UP)
+		_pyke_nodo.rotate_y(PI)
+		_reproducir_anim_pyke("Idle1", true, 1.0)
+
+	if not _camara_libre:
+		_camara.fov = 50.0
+		var dir_vic := Vector3(pos_vic.x, 0.0, pos_vic.z).normalized()
+		var lado := Vector3(-dir_vic.z, 0.0, dir_vic.x)
+		_camara.position = pos_vic + lado * 1.45 + Vector3(0.0, 1.55, 0.0)
+		_camara.look_at(Vector3(0.0, 1.15, 0.0) + pos_opuesto * 0.35, Vector3.UP)
+
+	var player_voz := _reproducir_sfx("res://assets/sfx/pyke_win_%d.ogg" % randi_range(1, 5), -0.5)
+	await get_tree().create_timer(0.85).timeout
+	if mi_seq != _seq_id: return
+
+	# Soltar bolsa con monedas de oro sobre la mesa frente al jugador ganador
+	var bolsa := _crear_bolsa_oro()
+	_contenedor_vfx.add_child(bolsa)
+	var pos_inicio_bolsa := Vector3(pos_opuesto.x * 0.72, 1.45, pos_opuesto.z * 0.72)
+	var pos_fin_bolsa := Vector3(pos_vic.x * 0.42, 0.99, pos_vic.z * 0.42)
+	bolsa.position = pos_inicio_bolsa
+	bolsa.scale = Vector3.ONE * 0.65
+
+	var tw_bolsa := create_tween()
+	tw_bolsa.tween_method(func(t: float):
+		if not is_instance_valid(bolsa): return
+		var p := pos_inicio_bolsa.lerp(pos_fin_bolsa, t)
+		p.y += sin(t * PI) * 0.55
+		bolsa.position = p
+		bolsa.rotation.y = t * TAU * 0.75
+		bolsa.scale = Vector3.ONE * lerpf(0.65, 1.0, t)
+	, 0.0, 1.0, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	await tw_bolsa.finished
+	if mi_seq != _seq_id: return
+
+	# Pequeño rebote al caer sobre el tapete
+	var tw_reb := create_tween()
+	tw_reb.tween_property(bolsa, "position:y", pos_fin_bolsa.y + 0.08, 0.09).set_ease(Tween.EASE_OUT)
+	tw_reb.tween_property(bolsa, "position:y", pos_fin_bolsa.y, 0.10).set_ease(Tween.EASE_IN)
+
+	if player_voz and is_instance_valid(player_voz) and player_voz.playing:
+		await player_voz.finished
+	else:
+		await get_tree().create_timer(1.8).timeout
+	if mi_seq != _seq_id: return
+
+	# Pyke vuelve al agua con Recall_Enter y desaparece
+	_reproducir_sfx("res://assets/sfx/Pyke_Original_W_SFX_0.ogg", -4.0)
+	if is_instance_valid(_pyke_nodo):
+		_configurar_superficies_pyke(false, true)
+		var tw_bajar := create_tween()
+		tw_bajar.tween_property(_pyke_nodo, "position:y", -1.1, 1.35).set_delay(0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await _esperar_anim_pyke("Recall_Enter", 1.15)
+		if mi_seq != _seq_id: return
+		_pyke_nodo.visible = false
+
+	_reproduciendo = false
+	_lbl_estado.text = "Victoria finalizada. Pulsa [R] para restaurar."
+
+func _crear_bolsa_oro() -> Node3D:
+	var root := Node3D.new()
+	root.name = "BolsaMonedasOro"
+
+	var mat_saco := StandardMaterial3D.new()
+	mat_saco.albedo_color = Color(0.48, 0.30, 0.16)
+	mat_saco.roughness = 0.85
+
+	var mat_cuerda := StandardMaterial3D.new()
+	mat_cuerda.albedo_color = Color(0.82, 0.64, 0.24)
+	mat_cuerda.roughness = 0.55
+
+	var mat_oro := StandardMaterial3D.new()
+	mat_oro.albedo_color = Color(1.0, 0.82, 0.18)
+	mat_oro.metallic = 0.85
+	mat_oro.roughness = 0.22
+	mat_oro.emission_enabled = true
+	mat_oro.emission = Color(0.55, 0.40, 0.05)
+	mat_oro.emission_energy_multiplier = 0.45
+
+	var cuerpo := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.13
+	sm.height = 0.22
+	cuerpo.mesh = sm
+	cuerpo.position = Vector3(0.0, 0.10, 0.0)
+	cuerpo.scale = Vector3(1.05, 0.92, 1.05)
+	cuerpo.material_override = mat_saco
+	root.add_child(cuerpo)
+
+	var cuello := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.045
+	tm.outer_radius = 0.072
+	cuello.mesh = tm
+	cuello.position = Vector3(0.0, 0.19, 0.0)
+	cuello.material_override = mat_cuerda
+	root.add_child(cuello)
+
+	var boca := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.085
+	cm.bottom_radius = 0.048
+	cm.height = 0.065
+	boca.mesh = cm
+	boca.position = Vector3(0.0, 0.22, 0.0)
+	boca.material_override = mat_saco
+	root.add_child(boca)
+
+	# Monedas sobresaliendo de la bolsa y esparcidas alrededor
+	var cm_moneda := CylinderMesh.new()
+	cm_moneda.top_radius = 0.026
+	cm_moneda.bottom_radius = 0.026
+	cm_moneda.height = 0.008
+
+	for i in range(6):
+		var m_top := MeshInstance3D.new()
+		m_top.mesh = cm_moneda
+		var a := float(i) * (TAU / 6.0)
+		m_top.position = Vector3(cos(a) * 0.032, 0.24 + (i % 2) * 0.012, sin(a) * 0.032)
+		m_top.rotation = Vector3(0.35 * sin(a), a, 0.35 * cos(a))
+		m_top.material_override = mat_oro
+		root.add_child(m_top)
+
+	for i in range(7):
+		var m_mesa := MeshInstance3D.new()
+		m_mesa.mesh = cm_moneda
+		var a := float(i) * 0.92 + 0.3
+		var r := 0.15 + float(i % 3) * 0.045
+		m_mesa.position = Vector3(cos(a) * r, 0.006, sin(a) * r)
+		m_mesa.material_override = mat_oro
+		root.add_child(m_mesa)
+
+	var luz_oro := OmniLight3D.new()
+	luz_oro.light_color = Color(1.0, 0.84, 0.28)
+	luz_oro.light_energy = 0.85
+	luz_oro.omni_range = 1.4
+	luz_oro.position = Vector3(0.0, 0.32, 0.0)
+	root.add_child(luz_oro)
+
+	return root
 
 func _clonar_malla_vfx(proto: Node, nombre: String, padre: Node, mat: Material) -> MeshInstance3D:
 	var orig := proto.find_child(nombre, true, false) as MeshInstance3D
