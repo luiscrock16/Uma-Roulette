@@ -397,11 +397,14 @@ func detonar_finisher():
 	if mi_seq != _seq_id: return
 	if is_instance_valid(av_ej):
 		av_ej.establecer_expresion("feliz")
+	if is_instance_valid(av_vic):
+		av_vic.establecer_animacion("sentado_gesto_negar_x")
+		av_vic.establecer_expresion("sorpresa")
 	await get_tree().create_timer(0.75).timeout
 	if mi_seq != _seq_id: return
 
-	# FASE 3: Sale la bala y se ralentiza todo el juego mientras la víctima niega
-	_lbl_estado.text = "FINISHER 3/5: ¡Cámara lenta! La víctima niega..."
+	# FASE 3a: Sale la bala hasta el centro de la mesa, cámara lenta y órbita alrededor de la bala
+	_lbl_estado.text = "FINISHER 3/5: ¡Cámara lenta! Órbita en la bala..."
 	if is_instance_valid(_spica) and _spica.has_method("establecer_fase_iluminacion"):
 		_spica.establecer_fase_iluminacion(5, _world_env, _dir_light, _luz_mesa, true)
 	if is_instance_valid(av_vic):
@@ -418,33 +421,61 @@ func detonar_finisher():
 	_contenedor_vfx.add_child(bala)
 	esfera_carga.queue_free()
 
-	# Ralentizar el juego entero mientras viaja la bala y la víctima niega
 	Engine.time_scale = 0.25
-	var pos_impacto := pos_vic + Vector3(0.0, 0.62, 0.0)
-	var tw_bala := create_tween()
-	tw_bala.tween_property(bala, "position", pos_impacto, 0.48).set_trans(Tween.TRANS_LINEAR)
+	var pos_centro_bala := Vector3(0.0, 1.38, 0.0)
+	var tw_bala_centro := create_tween()
+	tw_bala_centro.tween_property(bala, "position", pos_centro_bala, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	if not _camara_libre:
-		_camara.fov = 46.0
-		_camara.position = pos_vic - dir_ej_a_vic * 1.45 + lado_ej * 0.85 + Vector3(0.0, 0.78, 0.0)
-		_camara.look_at(pos_impacto, Vector3.UP)
+		_camara.fov = 36.0
+		var ang_ini := atan2(lado_ej.x, lado_ej.z)
+		var tw_orb := create_tween()
+		tw_orb.tween_method(func(ang: float):
+			var p_cam := pos_centro_bala + Vector3(sin(ang) * 0.65, 0.14, cos(ang) * 0.65)
+			_camara.position = p_cam
+			_camara.look_at(pos_centro_bala, Vector3.UP)
+		, ang_ini, ang_ini + PI * 1.15, 0.55).set_trans(Tween.TRANS_SINE)
+		await tw_orb.finished
+	else:
+		await tw_bala_centro.finished
+	if mi_seq != _seq_id:
+		Engine.time_scale = 1.0
+		return
 
-	await tw_bala.finished
+	# FASE 3b: Primer plano del objetivo preparándose para recibir el daño
+	_lbl_estado.text = "FINISHER 3b/5: El objetivo se prepara para el impacto..."
+	if is_instance_valid(av_vic):
+		av_vic.establecer_animacion("sentado_cadenas_atado")
+		av_vic.establecer_expresion("impacto")
+	if not _camara_libre:
+		_camara.fov = 36.0
+		_camara.position = pos_vic - dir_ej_a_vic * 1.15 + lado_ej * 0.28 + Vector3(0.0, 0.72, 0.0)
+		_camara.look_at(pos_vic + Vector3(0.0, 0.60, 0.0), Vector3.UP)
+	await get_tree().create_timer(0.28).timeout
+	if mi_seq != _seq_id:
+		Engine.time_scale = 1.0
+		return
+
+	var pos_impacto := pos_vic + Vector3(0.0, 0.62, 0.0)
+	var tw_bala_imp := create_tween()
+	tw_bala_imp.tween_property(bala, "position", pos_impacto, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw_bala_imp.finished
 	if mi_seq != _seq_id:
 		Engine.time_scale = 1.0
 		return
 	bala.queue_free()
 
-	# FASE 4: Impacto -> vuelve a velocidad normal, víctima en T-Pose aturdida y sale volando atrás de su silla sin encogerse
+	# FASE 4: Impacto -> vuelve a velocidad normal, víctima en T-Pose aturdida y cae al suelo detrás de su silla
 	Engine.time_scale = 1.0
-	_lbl_estado.text = "FINISHER 4/5: ¡Impacto! T-Pose aturdido..."
+	_lbl_estado.text = "FINISHER 4/5: ¡Impacto! T-Pose aturdido en el suelo..."
 	_flash_pantalla.visible = true
 	_flash_pantalla.color = Color(1.0, 0.92, 0.62, 0.80)
 	var tw_fl := create_tween()
 	tw_fl.tween_property(_flash_pantalla, "color:a", 0.0, 0.45)
 
-	var pos_detras_silla := pos_vic + dir_ej_a_vic * 1.35 + Vector3(0.0, -0.05, 0.0)
+	var pos_detras_silla := Vector3(pos_vic.x + dir_ej_a_vic.x * 1.35, 0.0, pos_vic.z + dir_ej_a_vic.z * 1.35)
 	if is_instance_valid(av_vic):
+		av_vic.establecer_sentado(false)
 		av_vic.establecer_animacion("t_pose")
 		av_vic.establecer_expresion("aturdida")
 		av_vic.establecer_texto_extra("[ATURDIDO]")
@@ -452,10 +483,10 @@ func detonar_finisher():
 		var tw_fly := create_tween().set_parallel(true)
 		tw_fly.tween_property(av_vic, "position:x", pos_detras_silla.x, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw_fly.tween_property(av_vic, "position:z", pos_detras_silla.z, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw_fly.tween_property(av_vic, "rotation_degrees:x", -24.0, 0.50)
+		tw_fly.tween_property(av_vic, "rotation_degrees:x", -16.0, 0.50)
 		var tw_arc := create_tween()
-		tw_arc.tween_property(av_vic, "position:y", pos_vic.y + 0.55, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw_arc.tween_property(av_vic, "position:y", pos_detras_silla.y, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		tw_arc.tween_property(av_vic, "position:y", pos_vic.y + 0.45, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_arc.tween_property(av_vic, "position:y", 0.0, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 	if not _camara_libre:
 		_camara.fov = 58.0
