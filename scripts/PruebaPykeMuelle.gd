@@ -170,7 +170,17 @@ func _construir_pyke_3d():
 
 func _recolectar_meshes_pyke(n: Node):
 	if n is MeshInstance3D:
-		_pyke_meshes.append(n as MeshInstance3D)
+		var mi := n as MeshInstance3D
+		_pyke_meshes.append(mi)
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat_orig := mi.get_active_material(s)
+				if mat_orig is BaseMaterial3D:
+					var mat_lit := (mat_orig as BaseMaterial3D).duplicate() as BaseMaterial3D
+					mat_lit.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+					mat_lit.disable_receive_shadows = false
+					mat_lit.emission_enabled = false
+					mi.set_surface_override_material(s, mat_lit)
 	for c in n.get_children():
 		_recolectar_meshes_pyke(c)
 
@@ -181,9 +191,29 @@ func _configurar_superficies_pyke(mostrar_scroll: bool, mostrar_nensi: bool):
 		for s in range(mi.mesh.get_surface_count()):
 			var sn := str(mi.mesh.surface_get_name(s))
 			if sn == "Pyke_Base_Scroll_Mat":
-				mi.set_surface_override_material(s, null if mostrar_scroll else _mat_oculto)
+				if mostrar_scroll:
+					var m_base := mi.mesh.surface_get_material(s)
+					if m_base is BaseMaterial3D:
+						var m_dup := (m_base as BaseMaterial3D).duplicate() as BaseMaterial3D
+						m_dup.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+						m_dup.emission_enabled = false
+						mi.set_surface_override_material(s, m_dup)
+					else:
+						mi.set_surface_override_material(s, null)
+				else:
+					mi.set_surface_override_material(s, _mat_oculto)
 			elif sn == "Pyke_Base_Nensi_Mat":
-				mi.set_surface_override_material(s, null if mostrar_nensi else _mat_oculto)
+				if mostrar_nensi:
+					var m_base_n := mi.mesh.surface_get_material(s)
+					if m_base_n is BaseMaterial3D:
+						var m_dup_n := (m_base_n as BaseMaterial3D).duplicate() as BaseMaterial3D
+						m_dup_n.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+						m_dup_n.emission_enabled = false
+						mi.set_surface_override_material(s, m_dup_n)
+					else:
+						mi.set_surface_override_material(s, null)
+				else:
+					mi.set_surface_override_material(s, _mat_oculto)
 
 func _reproducir_anim_pyke(nombre: String, loop: bool = false, vel: float = 1.0):
 	if not is_instance_valid(_pyke_anim):
