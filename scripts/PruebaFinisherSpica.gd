@@ -267,7 +267,11 @@ func _actualizar_hud():
 		btn_ej.modulate = Color(0.45, 1.0, 0.55) if i == _ejecutor_idx else Color(0.75, 0.75, 0.75)
 		btn_vic.modulate = Color(1.0, 0.42, 0.42) if i == _victima_idx else Color(0.75, 0.75, 0.75)
 
+func _exit_tree():
+	Engine.time_scale = 1.0
+
 func _restaurar_escena():
+	Engine.time_scale = 1.0
 	_seq_id += 1
 	_reproduciendo = false
 	_camara_libre = false
@@ -333,117 +337,162 @@ func detonar_finisher():
 	var pos_ej: Vector3 = _posiciones_asientos[_ejecutor_idx]["pos"]
 	var pos_vic: Vector3 = _posiciones_asientos[_victima_idx]["pos"]
 	var dir_ej_a_vic := (pos_vic - pos_ej).normalized()
+	var dir_a_centro := (-pos_ej).normalized()
+	var lado_ej := Vector3(-dir_ej_a_vic.z, 0.0, dir_ej_a_vic.x)
 	var yaw_hacia_vic := atan2(dir_ej_a_vic.x, dir_ej_a_vic.z)
 
-	# FASE 1: Apagón en la habitación de Spica y foco sobre el Ejecutor
-	_lbl_estado.text = "FINISHER 1/3: Apagón en la sala y sentencia..."
+	# FASE 1: Primer plano en el Ejecutor tomando la escopeta
+	_lbl_estado.text = "FINISHER 1/5: El ejecutor toma la escopeta..."
 	if is_instance_valid(_spica) and _spica.has_method("establecer_fase_iluminacion"):
 		_spica.establecer_fase_iluminacion(4, _world_env, _dir_light, _luz_mesa, true)
-	for i in range(_avatares.size()):
-		if i != _ejecutor_idx and is_instance_valid(_avatares[i]):
-			_avatares[i].establecer_expresion("sorpresa")
 	if is_instance_valid(av_ej):
-		av_ej.establecer_expresion("feliz")
-		av_ej.establecer_animacion("sentado_gesto_senalar")
+		av_ej.establecer_expresion("seria")
+		av_ej.establecer_animacion("sentado_apuntar")
 		av_ej.modelo_raiz.rotation.y = yaw_hacia_vic
+
+	var pos_escopeta_ej := pos_ej + dir_ej_a_vic * 0.58 + Vector3(0.0, 0.45, 0.0)
+	var tw_toma := create_tween().set_parallel(true)
+	tw_toma.tween_property(_pivote_escopeta, "position", pos_escopeta_ej, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw_toma.tween_property(_pivote_escopeta, "rotation:y", yaw_hacia_vic, 0.55).set_trans(Tween.TRANS_SINE)
+
+	if not _camara_libre:
+		_camara.fov = 38.0
+		_camara.position = pos_ej + dir_a_centro * 1.15 + lado_ej * 0.35 + Vector3(0.0, 0.72, 0.0)
+		_camara.look_at(pos_ej + Vector3(0.0, 0.62, 0.0), Vector3.UP)
+	await get_tree().create_timer(1.1).timeout
+	if mi_seq != _seq_id: return
+
+	# FASE 2: Apunta al objetivo con expresión de emoción -> feliz y carga brillo amarillo en el cañón
+	_lbl_estado.text = "FINISHER 2/5: Apuntando y cargando brillo amarillo..."
+	if is_instance_valid(av_ej):
+		av_ej.establecer_expresion("emocionada")
+
+	var pos_boca := pos_escopeta_ej + dir_ej_a_vic * 0.74 + Vector3(0.0, 0.04, 0.0)
+	var esfera_carga := MeshInstance3D.new()
+	var sp_c := SphereMesh.new()
+	sp_c.radius = 0.09
+	sp_c.height = 0.18
+	esfera_carga.mesh = sp_c
+	var mat_carga := StandardMaterial3D.new()
+	mat_carga.albedo_color = Color(1.0, 0.90, 0.25)
+	mat_carga.emission_enabled = true
+	mat_carga.emission = Color(1.0, 0.86, 0.18)
+	mat_carga.emission_energy_multiplier = 0.6
+	mat_carga.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	esfera_carga.material_override = mat_carga
+	esfera_carga.position = pos_boca
+	esfera_carga.scale = Vector3.ONE * 0.15
+	_contenedor_vfx.add_child(esfera_carga)
+
+	var tw_c := create_tween().set_parallel(true)
+	tw_c.tween_property(esfera_carga, "scale", Vector3.ONE * 1.35, 1.35).set_trans(Tween.TRANS_CUBIC)
+	tw_c.tween_property(mat_carga, "emission_energy_multiplier", 4.5, 1.35)
 
 	if not _camara_libre:
 		_camara.fov = 44.0
-		var cam_p1 := pos_ej + dir_ej_a_vic * 1.45 + Vector3(0.35, 0.85, 0.0)
-		_camara.position = cam_p1
-		_camara.look_at(pos_ej + Vector3(0.0, 0.65, 0.0), Vector3.UP)
-	await get_tree().create_timer(1.45).timeout
+		_camara.position = pos_ej - dir_ej_a_vic * 0.55 + lado_ej * 0.65 + Vector3(0.0, 0.85, 0.0)
+		_camara.look_at(pos_vic + Vector3(0.0, 0.58, 0.0), Vector3.UP)
+
+	await get_tree().create_timer(0.65).timeout
+	if mi_seq != _seq_id: return
+	if is_instance_valid(av_ej):
+		av_ej.establecer_expresion("feliz")
+	await get_tree().create_timer(0.75).timeout
 	if mi_seq != _seq_id: return
 
-	# FASE 2: Sobrecarga eléctrica en el techo sobre la Víctima y elevación de la escopeta
-	_lbl_estado.text = "FINISHER 2/3: Sobrecarga eléctrica sobre la víctima..."
+	# FASE 3: Sale la bala y se ralentiza todo el juego mientras la víctima niega
+	_lbl_estado.text = "FINISHER 3/5: ¡Cámara lenta! La víctima niega..."
 	if is_instance_valid(_spica) and _spica.has_method("establecer_fase_iluminacion"):
 		_spica.establecer_fase_iluminacion(5, _world_env, _dir_light, _luz_mesa, true)
 	if is_instance_valid(av_vic):
-		av_vic.establecer_expresion("impacto")
-		av_vic.establecer_animacion("sentado_cadenas_atado")
+		av_vic.establecer_animacion("sentado_gesto_negar_x")
+		av_vic.establecer_expresion("sorpresa")
 
-	# Chispas cayendo del techo sobre la víctima
-	var chispas := CPUParticles3D.new()
-	chispas.position = pos_vic + Vector3(0.0, 2.1, 0.0)
-	chispas.amount = 36
-	chispas.lifetime = 0.85
-	chispas.explosiveness = 0.4
-	chispas.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	chispas.emission_sphere_radius = 0.35
-	chispas.gravity = Vector3(0.0, -5.5, 0.0)
-	var sm_c := BoxMesh.new()
-	sm_c.size = Vector3(0.04, 0.08, 0.04)
-	var mat_c := StandardMaterial3D.new()
-	mat_c.albedo_color = Color(1.0, 0.82, 0.25)
-	mat_c.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm_c.material = mat_c
-	chispas.mesh = sm_c
-	_contenedor_vfx.add_child(chispas)
+	var bala := MeshInstance3D.new()
+	var sp_b := SphereMesh.new()
+	sp_b.radius = 0.065
+	sp_b.height = 0.13
+	bala.mesh = sp_b
+	bala.material_override = mat_carga
+	bala.position = pos_boca
+	_contenedor_vfx.add_child(bala)
+	esfera_carga.queue_free()
 
-	var tw_gun := create_tween().set_parallel(true)
-	tw_gun.tween_property(_pivote_escopeta, "position:y", 1.38, 0.55).set_trans(Tween.TRANS_BACK)
-	tw_gun.tween_property(_pivote_escopeta, "rotation:y", yaw_hacia_vic, 0.55).set_trans(Tween.TRANS_SINE)
+	# Ralentizar el juego entero mientras viaja la bala y la víctima niega
+	Engine.time_scale = 0.25
+	var pos_impacto := pos_vic + Vector3(0.0, 0.62, 0.0)
+	var tw_bala := create_tween()
+	tw_bala.tween_property(bala, "position", pos_impacto, 0.48).set_trans(Tween.TRANS_LINEAR)
 
 	if not _camara_libre:
-		_camara.fov = 50.0
-		var lado := Vector3(-dir_ej_a_vic.z, 0.0, dir_ej_a_vic.x)
-		_camara.position = pos_vic - dir_ej_a_vic * 1.65 + lado * 0.95 + Vector3(0.0, 0.92, 0.0)
-		_camara.look_at(pos_vic + Vector3(0.0, 0.65, 0.0), Vector3.UP)
-	await get_tree().create_timer(1.5).timeout
-	if mi_seq != _seq_id: return
+		_camara.fov = 46.0
+		_camara.position = pos_vic - dir_ej_a_vic * 1.45 + lado_ej * 0.85 + Vector3(0.0, 0.78, 0.0)
+		_camara.look_at(pos_impacto, Vector3.UP)
 
-	# FASE 3: Disparo sobrecargado + expulsión contra los casilleros/pared
-	_lbl_estado.text = "FINISHER 3/3: ¡ELIMINACIÓN!"
-	var rayo := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.12
-	cyl.bottom_radius = 0.06
-	cyl.height = pos_ej.distance_to(pos_vic) + 1.2
-	rayo.mesh = cyl
-	var mat_r := StandardMaterial3D.new()
-	mat_r.albedo_color = Color(1.0, 0.78, 0.28)
-	mat_r.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rayo.material_override = mat_r
-	_contenedor_vfx.add_child(rayo)
-	rayo.position = (Vector3(0.0, 1.38, 0.0) + (pos_vic + Vector3(0.0, 0.65, 0.0))) * 0.5
-	rayo.look_at(pos_vic + Vector3(0.0, 0.65, 0.0), Vector3.UP)
-	rayo.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	await tw_bala.finished
+	if mi_seq != _seq_id:
+		Engine.time_scale = 1.0
+		return
+	bala.queue_free()
 
+	# FASE 4: Impacto -> vuelve a velocidad normal, víctima en T-Pose aturdida y sale volando atrás de su silla sin encogerse
+	Engine.time_scale = 1.0
+	_lbl_estado.text = "FINISHER 4/5: ¡Impacto! T-Pose aturdido..."
 	_flash_pantalla.visible = true
-	_flash_pantalla.color = Color(1.0, 0.90, 0.65, 0.85)
+	_flash_pantalla.color = Color(1.0, 0.92, 0.62, 0.80)
 	var tw_fl := create_tween()
-	tw_fl.tween_property(_flash_pantalla, "color:a", 0.0, 0.55)
+	tw_fl.tween_property(_flash_pantalla, "color:a", 0.0, 0.45)
 
+	var pos_detras_silla := pos_vic + dir_ej_a_vic * 1.35 + Vector3(0.0, -0.05, 0.0)
 	if is_instance_valid(av_vic):
-		av_vic.establecer_animacion("sentado_dano")
-		av_vic.establecer_texto_extra("[ELIMINADO]")
+		av_vic.establecer_animacion("t_pose")
+		av_vic.establecer_expresion("aturdida")
+		av_vic.establecer_texto_extra("[ATURDIDO]")
+		av_vic.scale = Vector3.ONE
 		var tw_fly := create_tween().set_parallel(true)
-		tw_fly.tween_property(av_vic, "position", pos_vic + dir_ej_a_vic * 2.4 + Vector3(0.0, 0.85, 0.0), 0.42).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		tw_fly.tween_property(av_vic, "rotation_degrees:x", -65.0, 0.42)
-		tw_fly.tween_property(av_vic, "scale", Vector3.ONE * 0.1, 0.35).set_delay(0.32)
-
-	var tw_r := create_tween()
-	tw_r.tween_property(rayo, "scale", Vector3(0.05, 1.0, 0.05), 0.35)
-	tw_r.tween_callback(rayo.queue_free)
+		tw_fly.tween_property(av_vic, "position:x", pos_detras_silla.x, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_fly.tween_property(av_vic, "position:z", pos_detras_silla.z, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_fly.tween_property(av_vic, "rotation_degrees:x", -24.0, 0.50)
+		var tw_arc := create_tween()
+		tw_arc.tween_property(av_vic, "position:y", pos_vic.y + 0.55, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_arc.tween_property(av_vic, "position:y", pos_detras_silla.y, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 	if not _camara_libre:
-		_camara.fov = 60.0
-		_camara.position = Vector3(2.35, 2.15, 2.35)
-		_camara.look_at(pos_vic + Vector3(0.0, 0.65, 0.0), Vector3.UP)
+		_camara.fov = 58.0
+		_camara.position = pos_vic - dir_ej_a_vic * 2.1 + lado_ej * 1.35 + Vector3(0.0, 1.35, 0.0)
+		_camara.look_at(pos_detras_silla + Vector3(0.0, 0.55, 0.0), Vector3.UP)
 		var tw_sh := create_tween()
 		tw_sh.tween_method(func(_t: float):
-			_camara.h_offset = randf_range(-0.045, 0.045)
-			_camara.v_offset = randf_range(-0.045, 0.045)
-		, 0.0, 1.0, 0.45)
+			_camara.h_offset = randf_range(-0.04, 0.04)
+			_camara.v_offset = randf_range(-0.04, 0.04)
+		, 0.0, 1.0, 0.40)
 		tw_sh.tween_callback(func():
 			_camara.h_offset = 0.0
 			_camara.v_offset = 0.0
 		)
 
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(1.4).timeout
 	if mi_seq != _seq_id: return
-	if is_instance_valid(av_vic):
-		av_vic.visible = false
+
+	# FASE 5: Retomar la partida (víctima queda atrás de su silla en T-Pose aturdida)
+	_lbl_estado.text = "FINISHER 5/5: Retomando partida..."
+	if is_instance_valid(_spica) and _spica.has_method("establecer_fase_iluminacion"):
+		_spica.establecer_fase_iluminacion(0, _world_env, _dir_light, _luz_mesa, false)
+	if is_instance_valid(av_ej):
+		av_ej.establecer_animacion("sentado_idle")
+		av_ej.establecer_expresion("normal")
+		av_ej.modelo_raiz.rotation.y = float(_posiciones_asientos[_ejecutor_idx]["rot_y"])
+	var tw_ret := create_tween().set_parallel(true)
+	tw_ret.tween_property(_pivote_escopeta, "position", Vector3(0.0, 1.05, 0.0), 0.55).set_trans(Tween.TRANS_SINE)
+	tw_ret.tween_property(_pivote_escopeta, "rotation:y", 0.0, 0.55).set_trans(Tween.TRANS_SINE)
+	if not _camara_libre:
+		var tw_cam_r := create_tween()
+		tw_cam_r.tween_property(_camara, "position", Vector3(2.4, 2.35, 2.4), 0.70).set_trans(Tween.TRANS_SINE)
+		tw_cam_r.parallel().tween_method(func(_v: float):
+			_camara.look_at(Vector3(0.0, 1.05, 0.0), Vector3.UP)
+		, 0.0, 1.0, 0.70)
+
+	await get_tree().create_timer(0.8).timeout
+	if mi_seq != _seq_id: return
 	_reproduciendo = false
-	_lbl_estado.text = "Finisher completado. Pulsa [R] para restaurar o [ESPACIO] para repetir."
+	_lbl_estado.text = "Secuencia finalizada (víctima atrás en T-Pose). [R] Restaurar | [ESPACIO] Repetir"
