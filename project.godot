@@ -12,8 +12,8 @@ config_version=5
 
 config/name="Ruleta Umas"
 run/main_scene="res://escenas/lobby_menu.tscn"
-run/max_fps=60
 config/features=PackedStringArray("4.7", "GL Compatibility")
+run/max_fps=60
 boot_splash/bg_color=Color(0.03, 0.04, 0.06, 1)
 boot_splash/stretch_mode=0
 boot_splash/image="res://assets/ui/boot_splash.png"
@@ -46,6 +46,6 @@ interactuar={
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-occlusion_culling/use_occlusion_culling=true
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/positional_shadow/soft_shadow_filter_quality=0
+occlusion_culling/use_occlusion_culling=true

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://pruebafinisherspica01"]
+
+[ext_resource type="Script" path="res://scripts/PruebaFinisherSpica.gd" id="1_script"]
+
+[node name="PruebaFinisherSpica" type="Node3D"]
+script = ExtResource("1_script")
