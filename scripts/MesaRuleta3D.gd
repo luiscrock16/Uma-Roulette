@@ -2618,7 +2618,7 @@ func _animar_finisher_spica(pid_portador: int, pid_objetivo: int, av_port: Node3
 	# 5. Impacto a velocidad normal: partículas + shake, T-Pose aturdida en el suelo sin encogerse
 	Engine.time_scale = 1.0
 	_lanzar_chispas_finisher(pos_impacto, Color(1.0, 0.65, 0.18), 24)
-	var pos_detras_silla := Vector3(pos_obj.x + dir_ej_a_vic.x * 1.25, 0.0, pos_obj.z + dir_ej_a_vic.z * 1.25)
+	var pos_detras_silla := Vector3(pos_obj.x + dir_ej_a_vic.x * 1.25, 0.16, pos_obj.z + dir_ej_a_vic.z * 1.25)
 	if av_obj and is_instance_valid(av_obj):
 		av_obj.establecer_sentado(false)
 		av_obj.establecer_animacion("t_pose")
@@ -2627,10 +2627,10 @@ func _animar_finisher_spica(pid_portador: int, pid_objetivo: int, av_port: Node3
 		var tw_fly := create_tween().set_parallel(true)
 		tw_fly.tween_property(av_obj, "position:x", pos_detras_silla.x, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw_fly.tween_property(av_obj, "position:z", pos_detras_silla.z, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw_fly.tween_property(av_obj, "rotation_degrees:x", -16.0, 0.50)
+		tw_fly.tween_property(av_obj.modelo_raiz, "rotation_degrees:x", -88.0, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		var tw_arc := create_tween()
 		tw_arc.tween_property(av_obj, "position:y", pos_obj.y + 0.45, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw_arc.tween_property(av_obj, "position:y", 0.0, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		tw_arc.tween_property(av_obj, "position:y", 0.16, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 	camara.fov = 56.0
 	camara.position = pos_obj + dir_centro_vic * 1.70 + lado_vic * 0.70 + Vector3(0.0, 1.05, 0.0)

@@ -488,7 +488,7 @@ func detonar_finisher():
 	var tw_fl := create_tween()
 	tw_fl.tween_property(_flash_pantalla, "color:a", 0.0, 0.45)
 
-	var pos_detras_silla := Vector3(pos_vic.x + dir_ej_a_vic.x * 1.35, 0.0, pos_vic.z + dir_ej_a_vic.z * 1.35)
+	var pos_detras_silla := Vector3(pos_vic.x + dir_ej_a_vic.x * 1.35, 0.16, pos_vic.z + dir_ej_a_vic.z * 1.35)
 	if is_instance_valid(av_vic):
 		av_vic.establecer_sentado(false)
 		av_vic.establecer_animacion("t_pose")
@@ -498,10 +498,10 @@ func detonar_finisher():
 		var tw_fly := create_tween().set_parallel(true)
 		tw_fly.tween_property(av_vic, "position:x", pos_detras_silla.x, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw_fly.tween_property(av_vic, "position:z", pos_detras_silla.z, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw_fly.tween_property(av_vic, "rotation_degrees:x", -16.0, 0.50)
+		tw_fly.tween_property(av_vic.modelo_raiz, "rotation_degrees:x", -88.0, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		var tw_arc := create_tween()
 		tw_arc.tween_property(av_vic, "position:y", pos_vic.y + 0.45, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw_arc.tween_property(av_vic, "position:y", 0.0, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		tw_arc.tween_property(av_vic, "position:y", 0.16, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 	if not _camara_libre:
 		_camara.fov = 58.0
