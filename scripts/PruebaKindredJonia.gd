@@ -1,14 +1,19 @@
 extends Node3D
 
-# Escena de pruebas del Santuario de Jonia (Kindred):
-# - Cambio individual del escenario según el Karma (-5 a +5) desde el punto de vista de cada jugador.
-# - Arco de Kindred + flechas visualmente idénticas.
-# - Mecánica de "Aceptar la muerte" vs "Disparar a otro (y penalización si estaba vacía)".
+# Escena de pruebas montada como una partida normal del escenario de Kindred (Jonia):
+# - 1 jugador local (S1) + 3 bots (S2, S3, S4) con máscaras aleatorias de Kindred.
+# - Rondas de flechas idénticas (solo se anuncia el conteo al inicio de cada ronda).
+# - Sistema de Karma (-5 a +5) que cambia el color del escenario y el modelo de Kindred
+#   (Neutral -2..2: Base | Positivo >=3: Spirit Blossom | Negativo <=-3: Chosen of the Wolf).
+# - Acciones reales de la Oveja (bendición/revelación) y el Lobo (persecución/daño extra).
 
 const ESCENA_CHIBI = preload("res://escenas/personaje_chibi_3d.tscn")
 const SCRIPT_CHIBI_FULL = preload("res://scripts/PersonajeChibi3D_Full.gd")
 const SANTUARIO_SCRIPT = preload("res://scripts/SantuarioJonia3D.gd")
 const ARCO_SCRIPT = preload("res://scripts/ArcoKindred3D.gd")
+
+const SFX_DISPARO_CARGADO = "res://assets/sfx/disparo_cargado.ogg"
+const SFX_DISPARO_VACIO = "res://assets/sfx/disparo_vacio.ogg"
 
 var _world_env: WorldEnvironment = null
 var _dir_light: DirectionalLight3D = null
@@ -24,32 +29,37 @@ var _contenedor_flechas: Node3D = null
 var _avatares: Array[Node3D] = []
 var _posiciones_asientos: Array[Dictionary] = []
 var _vidas: Array[int] = [5, 5, 5, 5]
-var _karmas: Array[int] = [0, 3, -3, 1]
+var _karmas: Array[int] = [0, 0, 0, 0]
 var _personajes_asiento: Array[int] = [0, 1, 2, 3]
 
-var _pov_idx: int = 0
-var _objetivo_idx: int = 1
-var _flecha_es_cargada: bool = true
-var _en_animacion: bool = false
+var _carcaj: Array[bool] = [] # true = cargada, false = vacía
+var _turno_actual: int = 0
+var _ronda: int = 0
+var _esperando_anim: bool = false
+var _partida_terminada: bool = false
 
+var _yaw_base: float = 0.0
+var _yaw_offset: float = 0.0
 var _camara_libre: bool = false
 var _yaw_libre: float = 0.78
 var _pitch_libre: float = -0.52
 var _dist_libre: float = 6.2
 
-var _lbl_estado: Label = null
-var _lbl_karma_pov: Label = null
-var _lbl_flecha_info: Label = null
-var _ui_asientos: Array[Dictionary] = []
+var _lbl_turno: Label = null
+var _lbl_ronda: Label = null
+var _lbl_karma: Label = null
+var _lbl_evento: Label = null
+var _panel_acciones: HBoxContainer = null
+var _botones_rival: Array[Button] = []
 
 func _ready():
+	randomize()
 	_configurar_entorno()
 	_santuario = SANTUARIO_SCRIPT.new()
 	add_child(_santuario)
 	_construir_mesa_y_arco()
-	_colocar_4_jugadores()
 	_construir_hud()
-	_aplicar_pov(_pov_idx)
+	_iniciar_nueva_partida()
 
 func _configurar_entorno():
 	_world_env = WorldEnvironment.new()
@@ -122,13 +132,6 @@ func _construir_mesa_y_arco():
 
 	_contenedor_flechas = Node3D.new()
 	add_child(_contenedor_flechas)
-	for i in range(4):
-		var fl := ARCO_SCRIPT.crear_flecha_identica()
-		fl.position = Vector3(-0.75 + float(i) * 0.14, 1.00, 0.78)
-		fl.rotation.y = 0.35
-		fl.scale = Vector3.ONE * 0.72
-		_contenedor_flechas.add_child(fl)
-
 	_contenedor_jugadores = Node3D.new()
 	add_child(_contenedor_jugadores)
 
@@ -150,242 +153,299 @@ func _colocar_4_jugadores():
 		_contenedor_jugadores.add_child(av)
 		av.position = pos
 		var idx_char: int = _personajes_asiento[i] % Network.CATALOGO_PERSONAJES.size()
-		var nom := str(Network.CATALOGO_PERSONAJES[idx_char]["nombre"])
+		var nom := "Tú" if i == 0 else str(Network.CATALOGO_PERSONAJES[idx_char]["nombre"])
 		av.configurar(i + 1, nom, idx_char, false)
 		av.modelo_raiz.rotation.y = rot_y
 		av.establecer_sentado(true)
 		av.establecer_animacion("sentado_idle")
+		# Máscara aleatoria de Kindred colocada al inicio de la partida
+		SANTUARIO_SCRIPT.colocar_mascara_aleatoria(av)
+		av.visible = (i != 0)
 		_avatares.append(av)
+
+	var pos0: Vector3 = _posiciones_asientos[0]["pos"]
+	_camara.position = pos0 + Vector3(0.0, 0.78, 0.0)
+	_yaw_base = atan2(-pos0.x, -pos0.z) + PI
+	_yaw_offset = 0.0
+	_aplicar_camara_local()
+
+func _aplicar_camara_local():
+	if _camara_libre or not is_instance_valid(_camara):
+		return
+	_camara.rotation = Vector3(-0.32, _yaw_base + _yaw_offset, 0.0)
 
 func _construir_hud():
 	var hud := CanvasLayer.new()
 	add_child(hud)
 
-	var panel := PanelContainer.new()
-	panel.position = Vector2(14, 14)
-	panel.custom_minimum_size = Vector2(400, 0)
-	hud.add_child(panel)
+	# Panel superior de ronda, turno y Karma
+	var top_vb := VBoxContainer.new()
+	top_vb.anchor_left = 0.15
+	top_vb.anchor_right = 0.85
+	top_vb.anchor_top = 0.02
+	top_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hud.add_child(top_vb)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 10)
-	margin.add_theme_constant_override("margin_right", 10)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_bottom", 10)
-	panel.add_child(margin)
+	_lbl_turno = Label.new()
+	_lbl_turno.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_turno.add_theme_font_size_override("font_size", 24)
+	_lbl_turno.add_theme_color_override("font_outline_color", Color.BLACK)
+	_lbl_turno.add_theme_constant_override("outline_size", 6)
+	top_vb.add_child(_lbl_turno)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 6)
-	margin.add_child(vb)
+	_lbl_ronda = Label.new()
+	_lbl_ronda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_ronda.add_theme_font_size_override("font_size", 16)
+	_lbl_ronda.add_theme_color_override("font_outline_color", Color.BLACK)
+	_lbl_ronda.add_theme_constant_override("outline_size", 4)
+	top_vb.add_child(_lbl_ronda)
 
-	var titulo := Label.new()
-	titulo.text = "PRUEBA KINDRED - SANTUARIO DE JONIA"
-	titulo.add_theme_font_size_override("font_size", 15)
-	vb.add_child(titulo)
+	_lbl_karma = Label.new()
+	_lbl_karma.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_karma.add_theme_font_size_override("font_size", 16)
+	_lbl_karma.add_theme_color_override("font_outline_color", Color.BLACK)
+	_lbl_karma.add_theme_constant_override("outline_size", 4)
+	top_vb.add_child(_lbl_karma)
 
-	_ui_asientos.clear()
-	for i in range(4):
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 4)
-		vb.add_child(hb)
+	_lbl_evento = Label.new()
+	_lbl_evento.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_evento.add_theme_font_size_override("font_size", 18)
+	_lbl_evento.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
+	_lbl_evento.add_theme_color_override("font_outline_color", Color.BLACK)
+	_lbl_evento.add_theme_constant_override("outline_size", 5)
+	top_vb.add_child(_lbl_evento)
 
-		var btn_pov := Button.new()
-		btn_pov.text = "POV S%d" % (i + 1)
-		btn_pov.pressed.connect(func(): _aplicar_pov(i))
-		hb.add_child(btn_pov)
+	# Barra inferior de acciones de partida
+	_panel_acciones = HBoxContainer.new()
+	_panel_acciones.anchor_left = 0.1
+	_panel_acciones.anchor_right = 0.9
+	_panel_acciones.anchor_top = 0.88
+	_panel_acciones.anchor_bottom = 0.96
+	_panel_acciones.alignment = BoxContainer.ALIGNMENT_CENTER
+	_panel_acciones.add_theme_constant_override("separation", 10)
+	hud.add_child(_panel_acciones)
 
-		var lbl_info := Label.new()
-		lbl_info.custom_minimum_size = Vector2(165, 0)
-		hb.add_child(lbl_info)
+	var btn_self := Button.new()
+	btn_self.text = "Aceptar Destino (Dispararte)"
+	btn_self.pressed.connect(func(): _ejecutar_turno_jugador(0))
+	_panel_acciones.add_child(btn_self)
 
-		var btn_k_menos := Button.new()
-		btn_k_menos.text = "-K"
-		btn_k_menos.pressed.connect(func(): _ajustar_karma(i, -1))
-		hb.add_child(btn_k_menos)
-
-		var btn_k_mas := Button.new()
-		btn_k_mas.text = "+K"
-		btn_k_mas.pressed.connect(func(): _ajustar_karma(i, 1))
-		hb.add_child(btn_k_mas)
-
-		var btn_obj := Button.new()
-		btn_obj.text = "Rival"
-		btn_obj.pressed.connect(func():
-			_objetivo_idx = i
-			_actualizar_hud()
-		)
-		hb.add_child(btn_obj)
-
-		_ui_asientos.append({"pov": btn_pov, "info": lbl_info, "obj": btn_obj})
-
-	_lbl_karma_pov = Label.new()
-	_lbl_karma_pov.add_theme_font_size_override("font_size", 14)
-	vb.add_child(_lbl_karma_pov)
-
-	var hb_fl := HBoxContainer.new()
-	vb.add_child(hb_fl)
-	var btn_toggle_fl := Button.new()
-	btn_toggle_fl.text = "Cambiar Flecha (Cargada / Vacía)"
-	btn_toggle_fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_toggle_fl.pressed.connect(func():
-		_flecha_es_cargada = not _flecha_es_cargada
-		_actualizar_hud()
-	)
-	hb_fl.add_child(btn_toggle_fl)
-
-	_lbl_flecha_info = Label.new()
-	vb.add_child(_lbl_flecha_info)
-
-	var hb_ac := HBoxContainer.new()
-	hb_ac.add_theme_constant_override("separation", 6)
-	vb.add_child(hb_ac)
-
-	var btn_aceptar := Button.new()
-	btn_aceptar.text = "Aceptar Muerte (A sí mismo)"
-	btn_aceptar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_aceptar.pressed.connect(_accion_aceptar_muerte)
-	hb_ac.add_child(btn_aceptar)
-
-	var btn_rival := Button.new()
-	btn_rival.text = "Disparar a Rival"
-	btn_rival.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_rival.pressed.connect(_accion_disparar_rival)
-	hb_ac.add_child(btn_rival)
-
-	var hb_extra := HBoxContainer.new()
-	hb_extra.add_theme_constant_override("separation", 6)
-	vb.add_child(hb_extra)
+	_botones_rival.clear()
+	for i in range(1, 4):
+		var btn_r := Button.new()
+		btn_r.text = "Disparar a S%d" % (i + 1)
+		var dest := i
+		btn_r.pressed.connect(func(): _ejecutar_turno_jugador(dest))
+		_panel_acciones.add_child(btn_r)
+		_botones_rival.append(btn_r)
 
 	var btn_cam := Button.new()
 	btn_cam.text = "Cámara Libre [C]"
-	btn_cam.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_cam.pressed.connect(func(): _camara_libre = not _camara_libre)
-	hb_extra.add_child(btn_cam)
+	btn_cam.pressed.connect(func():
+		_camara_libre = not _camara_libre
+		if not _camara_libre:
+			var pos0: Vector3 = _posiciones_asientos[0]["pos"]
+			_camara.position = pos0 + Vector3(0.0, 0.78, 0.0)
+			_aplicar_camara_local()
+	)
+	_panel_acciones.add_child(btn_cam)
 
 	var btn_res := Button.new()
-	btn_res.text = "Restaurar [R]"
-	btn_res.pressed.connect(_restaurar)
-	hb_extra.add_child(btn_res)
+	btn_res.text = "Reiniciar [R]"
+	btn_res.pressed.connect(_iniciar_nueva_partida)
+	_panel_acciones.add_child(btn_res)
 
-	_lbl_estado = Label.new()
-	_lbl_estado.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_lbl_estado.text = "Cambia el POV (1-4) o ajusta Karma (-K/+K) para ver cómo muta Jonia por jugador."
-	vb.add_child(_lbl_estado)
+func _iniciar_nueva_partida():
+	_vidas = [5, 5, 5, 5]
+	_karmas = [0, 0, 0, 0]
+	_ronda = 0
+	_turno_actual = 0
+	_esperando_anim = false
+	_partida_terminada = false
+	_colocar_4_jugadores()
+	_actualizar_visual_karma_local()
+	_iniciar_nueva_ronda()
 
-func _aplicar_pov(idx: int):
-	_pov_idx = clampi(idx, 0, 3)
-	if _objetivo_idx == _pov_idx:
-		_objetivo_idx = (_pov_idx + 1) % 4
-	_camara_libre = false
-	for i in range(4):
-		if is_instance_valid(_avatares[i]):
-			_avatares[i].visible = (i != _pov_idx) and (_vidas[i] > 0)
-	var pos_pov: Vector3 = _posiciones_asientos[_pov_idx]["pos"]
-	_camara.position = pos_pov + Vector3(0.0, 0.72, 0.0)
-	_camara.look_at(Vector3(0.0, 1.04, 0.0), Vector3.UP)
+func _iniciar_nueva_ronda():
+	_ronda += 1
+	_carcaj.clear()
+	var total := randi_range(4, 6)
+	var cargadas := clampi(randi_range(2, total - 1), 1, total - 1)
+	for i in range(total):
+		_carcaj.append(i < cargadas)
+	_carcaj.shuffle()
 
-	var k := _karmas[_pov_idx]
+	_actualizar_flechas_mesa()
+	_lbl_ronda.text = "RONDA %d — %d Cargadas | %d Vacías (Todas las flechas son iguales)" % [_ronda, cargadas, total - cargadas]
+	_lbl_evento.text = "Mueve el ratón horizontalmente para mirar la mesa y a Kindred."
+	_preparar_turno()
+
+func _actualizar_flechas_mesa():
+	for c in _contenedor_flechas.get_children():
+		c.queue_free()
+	for i in range(_carcaj.size()):
+		var fl := ARCO_SCRIPT.crear_flecha_identica()
+		fl.position = Vector3(-0.55 + float(i) * 0.16, 1.00, 0.68)
+		fl.rotation.y = 0.28
+		fl.scale = Vector3.ONE * 0.65
+		_contenedor_flechas.add_child(fl)
+
+func _actualizar_visual_karma_local():
+	var k := _karmas[0]
 	_santuario.aplicar_karma_visual(k, _world_env, _dir_light, _luz_mesa)
 	_arco.actualizar_color_karma(k)
-	if k >= 2:
-		_santuario.mostrar_oveja(_posiciones_asientos[(_pov_idx + 2) % 4]["pos"])
-	else:
-		_santuario.ocultar_espiritus()
-	_actualizar_hud()
+	var tier_txt := "Neutral (Base)"
+	if k >= 3:
+		tier_txt = "Positivo >= +3 (Spirit Blossom — La Oveja te protege)"
+	elif k <= -3:
+		tier_txt = "Negativo <= -3 (Chosen of the Wolf — El Lobo te acecha)"
+	_lbl_karma.text = "Tu Karma: %d | %s | Tus Vidas: %d" % [k, tier_txt, _vidas[0]]
 
-func _ajustar_karma(idx: int, delta: int):
-	_karmas[idx] = clampi(_karmas[idx] + delta, -5, 5)
-	if idx == _pov_idx:
-		_aplicar_pov(_pov_idx)
-	else:
-		_actualizar_hud()
-
-func _actualizar_hud():
-	for i in range(4):
-		var d := _ui_asientos[i]
-		var k := _karmas[i]
-		var signo := "+" if k > 0 else ""
-		d["info"].text = "Vidas: %d | Karma: %s%d" % [_vidas[i], signo, k]
-		d["pov"].disabled = (i == _pov_idx)
-		d["obj"].disabled = (i == _objetivo_idx or i == _pov_idx)
+	for i in range(1, 4):
 		if is_instance_valid(_avatares[i]):
-			_avatares[i].establecer_texto_extra("V:%d | K:%s%d" % [_vidas[i], signo, k])
+			_avatares[i].visible = (_vidas[i] > 0)
+			_avatares[i].establecer_texto_extra("Vidas: %d | Karma: %d" % [_vidas[i], _karmas[i]])
 
-	var kp := _karmas[_pov_idx]
-	var estado_k := "EQUILIBRIO"
-	if kp >= 2: estado_k = "BENDECIDO POR LA OVEJA"
-	elif kp <= -2: estado_k = "ACECHADO POR EL LOBO (SANGUINARIO)"
-	_lbl_karma_pov.text = "POV S%d | Karma: %d -> %s" % [_pov_idx + 1, kp, estado_k]
+func _preparar_turno():
+	if _partida_terminada:
+		return
+	var vivos: Array[int] = []
+	for i in range(4):
+		if _vidas[i] > 0:
+			vivos.append(i)
+	if vivos.size() <= 1:
+		_partida_terminada = true
+		var gan := vivos[0] if vivos.size() == 1 else 0
+		_lbl_turno.text = "PARTIDA TERMINADA — GANADOR: %s" % ("TÚ" if gan == 0 else "S%d" % (gan + 1))
+		_actualizar_botones_turno(false)
+		return
 
-	var pista_oveja := "Oculta (Karma < +2)"
-	if kp >= 2:
-		pista_oveja = "Susurro de la Oveja: ¡CARGADA!" if _flecha_es_cargada else "Susurro de la Oveja: Vacía"
-	_lbl_flecha_info.text = "Flecha real: %s | %s" % ["CARGADA" if _flecha_es_cargada else "VACÍA", pista_oveja]
+	while _vidas[_turno_actual] <= 0:
+		_turno_actual = (_turno_actual + 1) % 4
 
-func _accion_aceptar_muerte():
-	if _en_animacion: return
-	_en_animacion = true
-	var pos_pov: Vector3 = _posiciones_asientos[_pov_idx]["pos"]
-	_pivote_arco.look_at(pos_pov, Vector3.UP)
-	_arco.animar_tensado(0.35)
-	await get_tree().create_timer(0.40).timeout
-	_arco.animar_soltar()
+	if _carcaj.is_empty():
+		_iniciar_nueva_ronda()
+		return
 
-	if _flecha_es_cargada:
-		var bloqueo_oveja := _karmas[_pov_idx] >= 4
-		if not bloqueo_oveja:
-			_vidas[_pov_idx] = maxi(0, _vidas[_pov_idx] - 1)
-		_karmas[_pov_idx] = clampi(_karmas[_pov_idx] + 2, -5, 5)
-		_lbl_estado.text = "Aceptaste la muerte: +2 Karma. %s" % ("¡La Oveja absorbió el daño!" if bloqueo_oveja else "Recibiste 1 de daño.")
+	_actualizar_visual_karma_local()
+	var es_mi_turno := (_turno_actual == 0)
+	_actualizar_botones_turno(es_mi_turno)
+	if es_mi_turno:
+		var pista := ""
+		if _karmas[0] >= 3 and not _carcaj.is_empty():
+			pista = " [Oveja susurra: ¡Flecha CARGADA!]" if _carcaj[0] else " [Oveja susurra: Flecha vacía]"
+		_lbl_turno.text = "TU TURNO%s" % pista
 	else:
-		_karmas[_pov_idx] = clampi(_karmas[_pov_idx] + 1, -5, 5)
-		_lbl_estado.text = "Flecha vacía hacia ti: +1 Karma por tu temple."
+		_lbl_turno.text = "TURNO DE S%d..." % (_turno_actual + 1)
+		_ejecutar_turno_bot(_turno_actual)
 
-	_aplicar_pov(_pov_idx)
-	_en_animacion = false
+func _actualizar_botones_turno(activo: bool):
+	for c in _panel_acciones.get_children():
+		if c is Button and c.text != "Cámara Libre [C]" and c.text != "Reiniciar [R]":
+			c.disabled = not activo
+	if activo:
+		for idx in range(3):
+			_botones_rival[idx].disabled = (_vidas[idx + 1] <= 0)
 
-func _accion_disparar_rival():
-	if _en_animacion: return
-	_en_animacion = true
-	var pos_obj: Vector3 = _posiciones_asientos[_objetivo_idx]["pos"]
+func _ejecutar_turno_jugador(objetivo: int):
+	if _esperando_anim or _turno_actual != 0 or _partida_terminada:
+		return
+	await _resolver_disparo(0, objetivo)
+
+func _ejecutar_turno_bot(bot_idx: int):
+	await get_tree().create_timer(1.15).timeout
+	if _partida_terminada or _turno_actual != bot_idx:
+		return
+	var vivos_rivales: Array[int] = []
+	for i in range(4):
+		if i != bot_idx and _vidas[i] > 0:
+			vivos_rivales.append(i)
+	var objetivo := bot_idx if (randf() < 0.38 or vivos_rivales.is_empty()) else vivos_rivales[randi() % vivos_rivales.size()]
+	await _resolver_disparo(bot_idx, objetivo)
+
+func _resolver_disparo(tirador: int, objetivo: int):
+	if _carcaj.is_empty():
+		return
+	_esperando_anim = true
+	_actualizar_botones_turno(false)
+
+	var cargada: bool = _carcaj.pop_front()
+	_actualizar_flechas_mesa()
+
+	var pos_obj: Vector3 = _posiciones_asientos[objetivo]["pos"]
 	_pivote_arco.look_at(pos_obj, Vector3.UP)
 	_arco.animar_tensado(0.35)
-	await get_tree().create_timer(0.40).timeout
+	await get_tree().create_timer(0.42).timeout
 	_arco.animar_soltar()
 
-	if _flecha_es_cargada:
-		_vidas[_objetivo_idx] = maxi(0, _vidas[_objetivo_idx] - 1)
-		_karmas[_pov_idx] = clampi(_karmas[_pov_idx] - 1, -5, 5)
-		if is_instance_valid(_avatares[_objetivo_idx]):
-			_avatares[_objetivo_idx].establecer_expresion("impacto")
-		_lbl_estado.text = "Disparo cargado al rival S%d: -1 Karma (senda del Lobo)." % (_objetivo_idx + 1)
+	_reproducir_sfx(SFX_DISPARO_CARGADO if cargada else SFX_DISPARO_VACIO, -4.0)
+
+	var conserva_turno := false
+	if tirador == objetivo:
+		if cargada:
+			var protegido: bool = _karmas[tirador] >= 3
+			if not protegido:
+				_vidas[tirador] = maxi(0, _vidas[tirador] - 1)
+			_karmas[tirador] = clampi(_karmas[tirador] + 2, -5, 5)
+			_lbl_evento.text = "%s aceptó la muerte (+2 Karma)%s" % ["Tú" if tirador == 0 else "S%d" % (tirador + 1), " — ¡La Oveja bloqueó el daño!" if protegido else ""]
+			await _santuario.animar_oveja_bendicion(pos_obj)
+		else:
+			_karmas[tirador] = clampi(_karmas[tirador] + 1, -5, 5)
+			conserva_turno = true
+			_lbl_evento.text = "%s probó suerte con flecha vacía (+1 Karma, conserva turno)" % ("Tú" if tirador == 0 else "S%d" % (tirador + 1))
 	else:
-		_karmas[_pov_idx] = clampi(_karmas[_pov_idx] - 2, -5, 5)
-		var mordisco := _karmas[_pov_idx] <= -2
-		if mordisco:
-			_vidas[_pov_idx] = maxi(0, _vidas[_pov_idx] - 1)
-			await _santuario.animar_caza_lobo(_posiciones_asientos[_pov_idx]["pos"])
-		_lbl_estado.text = "¡Flecha vacía al rival! Penalización: -2 Karma.%s" % (" ¡El Lobo te muerde (-1 vida extra)!" if mordisco else "")
+		if cargada:
+			var extra := 1 if _karmas[tirador] <= -3 else 0
+			_vidas[objetivo] = maxi(0, _vidas[objetivo] - (1 + extra))
+			_karmas[tirador] = clampi(_karmas[tirador] - 1, -5, 5)
+			if is_instance_valid(_avatares[objetivo]):
+				_avatares[objetivo].establecer_expresion("impacto")
+			_lbl_evento.text = "%s acertó a S%d (-1 Karma)%s" % ["Tú" if tirador == 0 else "S%d" % (tirador + 1), objetivo + 1, " ¡El Lobo añadió +1 daño!" if extra > 0 else ""]
+		else:
+			_karmas[tirador] = clampi(_karmas[tirador] - 2, -5, 5)
+			var castigo_lobo := _karmas[tirador] <= -2
+			if castigo_lobo:
+				_vidas[tirador] = maxi(0, _vidas[tirador] - 1)
+				_lbl_evento.text = "¡Flecha vacía contra S%d! (-2 Karma) ¡El Lobo castiga con -1 vida!" % (objetivo + 1)
+				await _santuario.animar_lobo_castigo(_posiciones_asientos[tirador]["pos"])
+			else:
+				_lbl_evento.text = "¡Flecha vacía contra S%d! Penalización: -2 Karma." % (objetivo + 1)
 
-	_aplicar_pov(_pov_idx)
-	_en_animacion = false
+	if not conserva_turno:
+		_turno_actual = (_turno_actual + 1) % 4
+	_esperando_anim = false
+	_preparar_turno()
 
-func _restaurar():
-	_vidas = [5, 5, 5, 5]
-	_karmas = [0, 3, -3, 1]
-	_aplicar_pov(_pov_idx)
+func _reproducir_sfx(ruta: String, vol_db: float = -3.0):
+	if not ResourceLoader.exists(ruta):
+		return
+	var st := load(ruta) as AudioStream
+	if st:
+		var asp := AudioStreamPlayer.new()
+		asp.stream = st
+		asp.volume_db = vol_db
+		add_child(asp)
+		asp.finished.connect(asp.queue_free)
+		asp.play()
 
 func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
-			KEY_1: _aplicar_pov(0)
-			KEY_2: _aplicar_pov(1)
-			KEY_3: _aplicar_pov(2)
-			KEY_4: _aplicar_pov(3)
-			KEY_C: _camara_libre = not _camara_libre
-			KEY_R: _restaurar()
-	elif _camara_libre and event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		_yaw_libre -= event.relative.x * 0.008
-		_pitch_libre = clampf(_pitch_libre - event.relative.y * 0.008, -1.1, 0.35)
+			KEY_C:
+				_camara_libre = not _camara_libre
+				if not _camara_libre:
+					var pos0: Vector3 = _posiciones_asientos[0]["pos"]
+					_camara.position = pos0 + Vector3(0.0, 0.78, 0.0)
+					_aplicar_camara_local()
+			KEY_R:
+				_iniciar_nueva_partida()
+	elif event is InputEventMouseMotion:
+		if _camara_libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_yaw_libre -= event.relative.x * 0.008
+			_pitch_libre = clampf(_pitch_libre - event.relative.y * 0.008, -1.1, 0.35)
+		elif not _camara_libre:
+			_yaw_offset = clampf(_yaw_offset - event.relative.x * 0.0045, -1.35, 1.35)
+			_aplicar_camara_local()
 
 func _process(_delta: float):
 	if _camara_libre and is_instance_valid(_camara):
