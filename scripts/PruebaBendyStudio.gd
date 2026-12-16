@@ -138,8 +138,10 @@ func _colocar_jugadores():
 	_posiciones_asientos.clear()
 
 	var mostrar_mesa: bool = _estudio.debe_mostrar_mesa(_capitulo)
+	var xf_pack: Transform3D = _estudio.obtener_transform_pack(_capitulo)
 	if is_instance_valid(_mesa):
 		_mesa.visible = mostrar_mesa
+		_mesa.global_transform = xf_pack
 	var pos_arma: Vector3 = _estudio.obtener_posicion_arma(_capitulo)
 	if is_instance_valid(_pivote_arma):
 		_pivote_arma.position = pos_arma
@@ -192,8 +194,9 @@ func _construir_tablas_vidas_3d():
 		cont.name = "TablaVidas_%d" % i
 		if mostrar_mesa:
 			var ang := (PI * 0.5) + (TAU / 4.0) * float(i)
-			cont.position = Vector3(cos(ang) * 0.88, 0.995, sin(ang) * 0.88)
-			cont.rotation.y = atan2(-cont.position.x, -cont.position.z)
+			var local_p := Vector3(cos(ang) * 0.88, 0.995, sin(ang) * 0.88)
+			cont.position = _mesa.global_transform * local_p
+			cont.rotation.y = _mesa.global_rotation.y + atan2(-local_p.x, -local_p.z)
 		else:
 			var dir_c: Vector3 = pos_arma - p_asiento
 			dir_c.y = 0.0

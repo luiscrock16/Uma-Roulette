@@ -233,7 +233,8 @@ func obtener_asientos_capitulo(cap: int) -> Array[Dictionary]:
 		var markers: Array = nodo_ed.call("obtener_asientos")
 		for mk in markers:
 			if mk is Marker3D:
-				res.append({"pos": (mk as Marker3D).position, "rot_y": (mk as Marker3D).rotation.y})
+				var m3 := mk as Marker3D
+				res.append({"pos": m3.global_position, "rot_y": m3.global_rotation.y})
 	return res
 
 func obtener_posicion_arma(cap: int) -> Vector3:
@@ -241,8 +242,16 @@ func obtener_posicion_arma(cap: int) -> Vector3:
 	if nodo_ed and nodo_ed.has_method("obtener_posicion_arma"):
 		var mk = nodo_ed.call("obtener_posicion_arma")
 		if mk is Marker3D:
-			return (mk as Marker3D).position
+			return (mk as Marker3D).global_position
 	return Vector3(0, 1.06, 0)
+
+func obtener_transform_pack(cap: int) -> Transform3D:
+	var nodo_ed := _cap_nodos_editor.get(cap) as Node3D
+	if nodo_ed and nodo_ed.has_method("obtener_pack_mesa"):
+		var pack = nodo_ed.call("obtener_pack_mesa")
+		if pack is Node3D:
+			return (pack as Node3D).global_transform
+	return Transform3D.IDENTITY
 
 func debe_mostrar_mesa(cap: int) -> bool:
 	var nodo_ed := _cap_nodos_editor.get(cap) as Node3D
