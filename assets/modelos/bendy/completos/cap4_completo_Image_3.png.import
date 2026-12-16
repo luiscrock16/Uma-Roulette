@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbimki6wuore1"
-path="res://.godot/imported/cap4_completo_Image_3.png-876a5e3dc01b04e9cb109c8a64ba91d8.ctex"
+path.s3tc="res://.godot/imported/cap4_completo_Image_3.png-876a5e3dc01b04e9cb109c8a64ba91d8.s3tc.ctex"
+path.etc2="res://.godot/imported/cap4_completo_Image_3.png-876a5e3dc01b04e9cb109c8a64ba91d8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "771a8a68635663949ef51b85765c5eb9"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/modelos/bendy/completos/cap4_completo_Image_3.png"
-dest_files=["res://.godot/imported/cap4_completo_Image_3.png-876a5e3dc01b04e9cb109c8a64ba91d8.ctex"]
+dest_files=["res://.godot/imported/cap4_completo_Image_3.png-876a5e3dc01b04e9cb109c8a64ba91d8.s3tc.ctex", "res://.godot/imported/cap4_completo_Image_3.png-876a5e3dc01b04e9cb109c8a64ba91d8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

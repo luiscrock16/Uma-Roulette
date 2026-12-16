@@ -31,6 +31,7 @@ var _beast_bendy_cap5: Node3D = null
 var _cap_activo: int = 1
 var _elevador_bajando: bool = false
 var _elevador_offset: float = 0.0
+var _pozo_base_y: float = 0.0
 
 var _mat_madera: StandardMaterial3D = null
 var _mat_oscuro: StandardMaterial3D = null
@@ -162,47 +163,38 @@ func _construir_capitulo(cap: int):
 
 	# Suelo de seguridad sepia bajo el nivel del suelo real + props interactivos del capítulo
 	if cap == 1:
-		_suelo_cap1 = _caja(c, Vector3(14.0, 0.2, 14.0), Vector3(0, -0.45, 0), _mat_madera)
-		_tinta_cap1 = _caja(c, Vector3(13.6, 0.06, 13.6), Vector3(0, -0.52, 0), _mat_tinta)
+		var p1 := obtener_transform_pack(1).origin
+		_suelo_cap1 = _caja(c, Vector3(14.0, 0.2, 14.0), p1 + Vector3(0, -0.45, 0), _mat_madera)
+		_tinta_cap1 = _caja(c, Vector3(13.6, 0.06, 13.6), p1 + Vector3(0, -0.52, 0), _mat_tinta)
 	elif cap == 2:
-		_caja(c, Vector3(16.0, 0.2, 16.0), Vector3(0, -0.55, 0), _mat_madera)
+		var p2 := obtener_transform_pack(2).origin
 		_puerta_cap2 = Node3D.new()
-		_puerta_cap2.position = Vector3(1.0, 0.0, -5.2)
+		_puerta_cap2.position = p2 + Vector3(1.0, 0.0, -5.2)
 		c.add_child(_puerta_cap2)
 		_caja(_puerta_cap2, Vector3(1.4, 2.8, 0.16), Vector3(-0.7, 1.4, 0), _mat_oscuro)
 		_caja(_puerta_cap2, Vector3(0.14, 0.22, 0.24), Vector3(-1.15, 1.35, 0.06), _mat_crema)
 	elif cap == 3:
+		var p3 := obtener_transform_pack(3).origin
 		if esc_cap and esc_cap.get_node_or_null("PozoElevadorLoop") is Node3D:
 			_pozo_cap3 = esc_cap.get_node("PozoElevadorLoop") as Node3D
 		else:
 			_pozo_cap3 = Node3D.new()
 			_pozo_cap3.name = "PozoElevadorLoop"
+			_pozo_cap3.position = p3
 			c.add_child(_pozo_cap3)
+		_pozo_base_y = _pozo_cap3.position.y
 		for y_anillo in [-3.0, 0.0, 3.0, 6.0]:
 			_caja(_pozo_cap3, Vector3(11.0, 0.25, 0.30), Vector3(0, y_anillo, -5.4), _mat_madera)
 			_caja(_pozo_cap3, Vector3(11.0, 0.25, 0.30), Vector3(0, y_anillo, 5.4), _mat_madera)
 			_caja(_pozo_cap3, Vector3(0.30, 0.25, 11.0), Vector3(-5.4, y_anillo, 0), _mat_madera)
 			_caja(_pozo_cap3, Vector3(0.30, 0.25, 11.0), Vector3(5.4, y_anillo, 0), _mat_madera)
-		# Cabina fija del elevador de Alice Angel alrededor de la mesa
-		_elevador_cabina_cap3 = Node3D.new()
-		_elevador_cabina_cap3.name = "CabinaElevador"
-		c.add_child(_elevador_cabina_cap3)
-		_caja(_elevador_cabina_cap3, Vector3(6.4, 0.22, 6.4), Vector3(0, -0.11, 0), _mat_metal)
-		_caja(_elevador_cabina_cap3, Vector3(6.4, 0.22, 6.4), Vector3(0, 4.1, 0), _mat_metal)
-		for sx in [-3.0, 3.0]:
-			for sz in [-3.0, 3.0]:
-				_caja(_elevador_cabina_cap3, Vector3(0.20, 4.1, 0.20), Vector3(sx, 2.0, sz), _mat_metal)
-		for i in range(-2, 3):
-			_caja(_elevador_cabina_cap3, Vector3(0.07, 3.9, 0.07), Vector3(float(i) * 1.05, 1.95, -3.05), _mat_oscuro)
-			_caja(_elevador_cabina_cap3, Vector3(0.07, 3.9, 0.07), Vector3(-3.05, 1.95, float(i) * 1.05), _mat_oscuro)
-			_caja(_elevador_cabina_cap3, Vector3(0.07, 3.9, 0.07), Vector3(3.05, 1.95, float(i) * 1.05), _mat_oscuro)
 	elif cap == 4:
-		_caja(c, Vector3(16.0, 0.2, 16.0), Vector3(0, -0.55, 0), _mat_madera)
+		var p4 := obtener_transform_pack(4).origin
 		# 4 Palancas físicas de Bendy Land frente a la mesa
 		_palancas_cap4.clear()
 		for i in range(4):
 			var p_nodo := Node3D.new()
-			p_nodo.position = Vector3(-2.1 + float(i) * 1.4, 1.45, -4.6)
+			p_nodo.position = p4 + Vector3(-2.1 + float(i) * 1.4, 1.45, -4.6)
 			c.add_child(p_nodo)
 			_caja(p_nodo, Vector3(0.50, 0.72, 0.18), Vector3.ZERO, _mat_metal)
 			var brazo := Node3D.new()
@@ -213,14 +205,14 @@ func _construir_capitulo(cap: int):
 			brazo.rotation_degrees.x = -38.0
 			_palancas_cap4.append(p_nodo)
 		_carrito_cap4 = Node3D.new()
-		_carrito_cap4.position = Vector3(3.4, 0.45, -3.2)
+		_carrito_cap4.position = p4 + Vector3(3.4, 0.45, -3.2)
 		c.add_child(_carrito_cap4)
 		_caja(_carrito_cap4, Vector3(1.5, 0.80, 2.2), Vector3.ZERO, _mat_oscuro)
 		_caja(_carrito_cap4, Vector3(1.58, 0.16, 2.28), Vector3(0, 0.34, 0), _mat_crema)
 	elif cap == 5:
-		_caja(c, Vector3(18.0, 0.2, 18.0), Vector3(0, -0.55, 0), _mat_oscuro)
+		var p5 := obtener_transform_pack(5).origin
 		_beast_bendy_cap5 = Node3D.new()
-		_beast_bendy_cap5.position = Vector3(0, 0.0, -4.8)
+		_beast_bendy_cap5.position = p5 + Vector3(0, 0.0, -4.8)
 		c.add_child(_beast_bendy_cap5)
 		_caja(_beast_bendy_cap5, Vector3(1.8, 2.5, 1.1), Vector3(0, 1.35, 0), _mat_tinta)
 		_caja(_beast_bendy_cap5, Vector3(1.0, 0.95, 0.95), Vector3(0, 2.9, 0.2), _mat_tinta)
@@ -265,7 +257,7 @@ func _process(delta: float):
 		_elevador_offset += delta * 2.6
 		if _elevador_offset >= 6.0:
 			_elevador_offset -= 6.0
-		_pozo_cap3.position.y = _elevador_offset - 3.0
+		_pozo_cap3.position.y = _pozo_base_y + _elevador_offset - 3.0
 
 func activar_capitulo(cap: int):
 	_cap_activo = cap

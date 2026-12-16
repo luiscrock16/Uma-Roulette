@@ -145,6 +145,8 @@ func _colocar_jugadores():
 	var pos_arma: Vector3 = _estudio.obtener_posicion_arma(_capitulo)
 	if is_instance_valid(_pivote_arma):
 		_pivote_arma.position = pos_arma
+	if is_instance_valid(_luz_mesa):
+		_luz_mesa.position = pos_arma + Vector3(0, 1.45, 0)
 
 	var asientos: Array[Dictionary] = _estudio.obtener_asientos_capitulo(_capitulo)
 	for i in range(4):
