@@ -22,7 +22,7 @@ var _cap_containers: Dictionary = {} # 1..5 -> Node3D
 var _cap_nodos_editor: Dictionary = {} # 1..5 -> BendyCapX
 var _suelo_cap1: MeshInstance3D = null
 var _tinta_cap1: MeshInstance3D = null
-var _olas_tinta_cap1: Array[MeshInstance3D] = []
+var _olas_tinta_cap1: Array[Dictionary] = [] # {nodo, inicio, waypoints, tam}
 var _pozo_inmersion_cap1: MeshInstance3D = null
 var _p1_centro: Vector3 = Vector3.ZERO
 var _puerta_cap2: Node3D = null
@@ -178,34 +178,45 @@ func _construir_capitulo(cap: int):
 
 		_tinta_cap1 = MeshInstance3D.new()
 		var pm_t := PlaneMesh.new()
-		pm_t.size = Vector2(36.0, 36.0)
-		pm_t.subdivide_width = 40
-		pm_t.subdivide_depth = 40
+		pm_t.size = Vector2(44.0, 44.0)
+		pm_t.subdivide_width = 48
+		pm_t.subdivide_depth = 48
 		_tinta_cap1.mesh = pm_t
-		_tinta_cap1.position = _p1_centro + Vector3(0, -0.35, 0)
+		_tinta_cap1.position = _p1_centro + Vector3(0, -2.0, 0)
 		_tinta_cap1.material_override = mat_tinta_anim
+		_tinta_cap1.visible = false
 		c.add_child(_tinta_cap1)
 
 		_olas_tinta_cap1.clear()
-		var dirs_ola := [
-			Vector3(0, 0, -1),
-			Vector3(0, 0, 1),
-			Vector3(-1, 0, 0),
-			Vector3(1, 0, 0),
-		]
-		for d in dirs_ola:
+		for nombre_t in ["Tinta", "Tinta2", "Tinta3", "Tinta4"]:
+			var ref_t := esc_cap.get_node_or_null(nombre_t) as MeshInstance3D if esc_cap else null
+			if not ref_t:
+				continue
+			ref_t.visible = false
+			var wps: Array[Vector3] = []
+			for ch in ref_t.get_children():
+				if ch is Node3D:
+					(ch as Node3D).visible = false
+					wps.append((ch as Node3D).global_position)
+			var tam_box := Vector3(4.5, 0.28, 6.0)
+			if ref_t.mesh is BoxMesh:
+				var bs := (ref_t.mesh as BoxMesh).size
+				tam_box = Vector3(bs.x, 0.28, bs.z)
 			var ola := MeshInstance3D.new()
-			var pm_o := PlaneMesh.new()
-			pm_o.size = Vector2(12.0, 16.0)
-			pm_o.subdivide_width = 16
-			pm_o.subdivide_depth = 20
-			ola.mesh = pm_o
-			ola.position = _p1_centro + d * 15.0 + Vector3(0, -0.30, 0)
-			if absf(d.x) > 0.5:
-				ola.rotation.y = PI * 0.5
+			var bm_o := BoxMesh.new()
+			bm_o.size = tam_box
+			bm_o.subdivide_width = 14
+			bm_o.subdivide_depth = 14
+			ola.mesh = bm_o
+			ola.position = ref_t.global_position + Vector3(0, -1.5, 0)
 			ola.material_override = mat_tinta_anim
+			ola.visible = false
 			c.add_child(ola)
-			_olas_tinta_cap1.append(ola)
+			_olas_tinta_cap1.append({
+				"nodo": ola,
+				"inicio": ref_t.global_position,
+				"waypoints": wps,
+			})
 
 		var mat_inm := StandardMaterial3D.new()
 		mat_inm.albedo_color = Color(0.01, 0.008, 0.01)
@@ -324,12 +335,13 @@ func activar_capitulo(cap: int):
 			_suelo_cap1.position = _p1_centro + Vector3(0, -0.45, 0)
 			_suelo_cap1.rotation = Vector3.ZERO
 		if is_instance_valid(_tinta_cap1):
-			_tinta_cap1.position = _p1_centro + Vector3(0, -0.35, 0)
-		var dirs_ola := [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)]
-		for i in range(mini(dirs_ola.size(), _olas_tinta_cap1.size())):
-			if is_instance_valid(_olas_tinta_cap1[i]):
-				_olas_tinta_cap1[i].position = _p1_centro + dirs_ola[i] * 15.0 + Vector3(0, -0.30, 0)
-				_olas_tinta_cap1[i].visible = true
+			_tinta_cap1.position = _p1_centro + Vector3(0, -2.0, 0)
+			_tinta_cap1.visible = false
+		for d_ola in _olas_tinta_cap1:
+			var ola: MeshInstance3D = d_ola.get("nodo") as MeshInstance3D
+			if is_instance_valid(ola):
+				ola.position = (d_ola.get("inicio", _p1_centro) as Vector3) + Vector3(0, -1.5, 0)
+				ola.visible = false
 		if is_instance_valid(_pozo_inmersion_cap1):
 			_pozo_inmersion_cap1.visible = false
 	elif cap == 2 and is_instance_valid(_puerta_cap2):
@@ -355,27 +367,43 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 	var pos_cam_orig := camara.position
 	var rot_cam_orig := camara.rotation
 
-	# 1. Leve temblor y llegada de la tinta desde los pasillos visibles hasta cubrir todo el suelo
-	var dirs_ola := [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)]
+	# 1. Leve temblor y llegada de las olas de tinta por los pasillos siguiendo Tinta..Tinta4
+	var dur_ruta := 2.6
 	var tw_llegada := create_tween().set_parallel(true)
-	for i in range(mini(dirs_ola.size(), _olas_tinta_cap1.size())):
-		var ola := _olas_tinta_cap1[i]
-		if is_instance_valid(ola):
-			ola.position = _p1_centro + dirs_ola[i] * 14.5 + Vector3(0, 0.08, 0)
-			tw_llegada.tween_property(ola, "position", _p1_centro + dirs_ola[i] * 2.5 + Vector3(0, 0.08, 0), 2.3).set_trans(Tween.TRANS_SINE)
-	if is_instance_valid(_tinta_cap1):
-		_tinta_cap1.position.y = _p1_centro.y - 0.12
-		tw_llegada.tween_property(_tinta_cap1, "position:y", _p1_centro.y + 0.11, 1.3).set_delay(1.1).set_trans(Tween.TRANS_SINE)
+	for d_ola in _olas_tinta_cap1:
+		var ola: MeshInstance3D = d_ola.get("nodo") as MeshInstance3D
+		if not is_instance_valid(ola):
+			continue
+		var ini: Vector3 = d_ola.get("inicio", _p1_centro)
+		var wps: Array = d_ola.get("waypoints", [])
+		ola.position = ini + Vector3(0, -0.35, 0)
+		ola.visible = true
+		if not wps.is_empty():
+			var tw_path := create_tween()
+			var paso_t := dur_ruta / float(wps.size())
+			for wp in wps:
+				var destino_wp: Vector3 = (wp as Vector3) + Vector3(0, -0.35, 0)
+				tw_path.tween_property(ola, "position", destino_wp, paso_t).set_trans(Tween.TRANS_SINE)
 	tw_llegada.tween_method(func(_t: float):
 		camara.position = pos_cam_orig + Vector3(randf_range(-0.022, 0.022), randf_range(-0.022, 0.022), 0.0)
-	, 0.0, 1.0, 2.4)
+	, 0.0, 1.0, dur_ruta)
 	await tw_llegada.finished
 
-	# 2. Pausa con la tinta corriendo por todo el escenario + leve temblor
+	# 2. Al terminar el recorrido por los pasillos, inundar el resto del escenario + pausa
+	if is_instance_valid(_tinta_cap1):
+		_tinta_cap1.position = _p1_centro + Vector3(0, -0.55, 0)
+		_tinta_cap1.visible = true
+		var tw_inunda := create_tween().set_parallel(true)
+		tw_inunda.tween_property(_tinta_cap1, "position:y", _p1_centro.y + 0.14, 1.1).set_trans(Tween.TRANS_SINE)
+		tw_inunda.tween_method(func(_t: float):
+			camara.position = pos_cam_orig + Vector3(randf_range(-0.025, 0.025), randf_range(-0.025, 0.025), 0.0)
+		, 0.0, 1.0, 1.1)
+		await tw_inunda.finished
+
 	var tw_pausa := create_tween()
 	tw_pausa.tween_method(func(_t: float):
 		camara.position = pos_cam_orig + Vector3(randf_range(-0.028, 0.028), randf_range(-0.028, 0.028), 0.0)
-	, 0.0, 1.0, 1.4)
+	, 0.0, 1.0, 1.3)
 	await tw_pausa.finished
 
 	# 3. Caída dentro del volumen de tinta + niebla negra espesa para inmersión sin ver el vacío

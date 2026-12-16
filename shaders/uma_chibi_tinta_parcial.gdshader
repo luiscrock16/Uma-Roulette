@@ -97,7 +97,7 @@ void fragment() {
 		vec3 n_pert_world = normalize(n_world - grad_tang * fuerza_bump);
 		vec3 n_pert_view = normalize((VIEW_MATRIX * vec4(n_pert_world, 0.0)).xyz);
 
-		float prog_ef = es_rostro ? clamp((progreso_tinta - 0.58) / 0.42, 0.0, 1.0) : progreso_tinta;
+		float prog_ef = es_rostro ? clamp((progreso_tinta - 0.60) / 0.40, 0.0, 1.0) : progreso_tinta;
 		float y_norm = clamp((v_world_pos.y - chibi_base_y) / max(chibi_altura, 0.1), 0.0, 1.0);
 		float campo = 0.0;
 		if (modo_cobertura == 0) {
@@ -105,7 +105,7 @@ void fragment() {
 		} else if (modo_cobertura == 1) {
 			campo = y_norm * 0.78 + h0 * 0.28;
 		} else {
-			campo = h0 - smoothstep(0.55, 0.90, y_norm) * 0.25;
+			campo = h0;
 		}
 
 		float umbral = mix(1.08, -0.08, prog_ef);

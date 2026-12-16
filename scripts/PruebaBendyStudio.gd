@@ -24,6 +24,7 @@ var _pivote_arma: Node3D = null
 var _contenedor_jugadores: Node3D = null
 var _avatares: Array[Node3D] = []
 var _mats_tinta_jugadores: Array[Array] = [[], [], [], []]
+var _caras_jugadores: Array[Array] = [[], [], [], []]
 var _posiciones_asientos: Array[Dictionary] = []
 
 var _capitulo: int = 1
@@ -906,12 +907,25 @@ func _eleccion_final_cap5():
 
 func _aplicar_shader_tinta_avatar(idx: int, av: Node3D, base_y: float):
 	_mats_tinta_jugadores[idx] = []
+	_caras_jugadores[idx] = []
+	var min_y := base_y - 0.15
+	var max_y := base_y + 1.05
+	for m in av.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if not mi or not mi.mesh:
+			continue
+		var a := mi.mesh.get_aabb()
+		var y0 := (mi.global_transform * a.position).y
+		var y1 := (mi.global_transform * (a.position + a.size)).y
+		min_y = minf(min_y, minf(y0, y1))
+		max_y = maxf(max_y, maxf(y0, y1))
+	var alt := maxf(0.5, max_y - min_y)
+
 	for m in av.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		if not mi or not mi.mesh:
 			continue
 		var nombre_m := mi.name.to_lower()
-		var es_rostro := ("cabeza" in nombre_m or "cara" in nombre_m or "rostro" in nombre_m or "head" in nombre_m)
 		for s in range(mi.mesh.get_surface_count()):
 			var mat := mi.get_active_material(s)
 			if mat is ShaderMaterial:
@@ -919,10 +933,17 @@ func _aplicar_shader_tinta_avatar(idx: int, av: Node3D, base_y: float):
 				if sm_orig.shader and sm_orig.shader.resource_path.ends_with("uma_outline.gdshader"):
 					continue
 				if sm_orig.shader and sm_orig.shader.resource_path.ends_with("uma_chibi_face.gdshader"):
+					_caras_jugadores[idx].append(mi)
 					continue
+				var tex_p := ""
+				var tex_v = sm_orig.get_shader_parameter("albedo_tex")
+				if tex_v is Texture2D:
+					tex_p = (tex_v as Texture2D).resource_path.to_lower()
+				var m_nom := sm_orig.resource_name.to_lower()
+				var es_rostro := ("cabeza" in nombre_m or "cara" in nombre_m or "rostro" in nombre_m or "head" in nombre_m or "face" in nombre_m or "face" in m_nom or "kao" in m_nom or "face" in tex_p or "kao" in tex_p)
 				var nuevo := ShaderMaterial.new()
 				nuevo.shader = SHADER_CHIBI_TINTA
-				nuevo.set_shader_parameter("albedo_tex", sm_orig.get_shader_parameter("albedo_tex"))
+				nuevo.set_shader_parameter("albedo_tex", tex_v)
 				var ht = sm_orig.get_shader_parameter("has_texture")
 				nuevo.set_shader_parameter("has_texture", ht if ht != null else true)
 				var ac = sm_orig.get_shader_parameter("albedo_color")
@@ -931,13 +952,16 @@ func _aplicar_shader_tinta_avatar(idx: int, av: Node3D, base_y: float):
 				nuevo.set_shader_parameter("alpha_scissor", asc if asc != null else 0.35)
 				nuevo.set_shader_parameter("modo_cobertura", 2)
 				nuevo.set_shader_parameter("es_rostro", es_rostro)
-				nuevo.set_shader_parameter("chibi_base_y", base_y - 0.15)
-				nuevo.set_shader_parameter("chibi_altura", 1.15)
+				nuevo.set_shader_parameter("chibi_base_y", min_y)
+				nuevo.set_shader_parameter("chibi_altura", alt)
 				nuevo.set_shader_parameter("progreso_tinta", 0.0)
 				mi.set_surface_override_material(s, nuevo)
 				_mats_tinta_jugadores[idx].append(nuevo)
 			elif mat is StandardMaterial3D:
 				var st := mat as StandardMaterial3D
+				var tex_p := st.albedo_texture.resource_path.to_lower() if st.albedo_texture else ""
+				var m_nom := st.resource_name.to_lower()
+				var es_rostro := ("cabeza" in nombre_m or "cara" in nombre_m or "rostro" in nombre_m or "head" in nombre_m or "face" in nombre_m or "face" in m_nom or "kao" in m_nom or "face" in tex_p or "kao" in tex_p)
 				var nuevo := ShaderMaterial.new()
 				nuevo.shader = SHADER_CHIBI_TINTA
 				nuevo.set_shader_parameter("albedo_tex", st.albedo_texture)
@@ -945,8 +969,8 @@ func _aplicar_shader_tinta_avatar(idx: int, av: Node3D, base_y: float):
 				nuevo.set_shader_parameter("albedo_color", st.albedo_color)
 				nuevo.set_shader_parameter("modo_cobertura", 2)
 				nuevo.set_shader_parameter("es_rostro", es_rostro)
-				nuevo.set_shader_parameter("chibi_base_y", base_y - 0.15)
-				nuevo.set_shader_parameter("chibi_altura", 1.15)
+				nuevo.set_shader_parameter("chibi_base_y", min_y)
+				nuevo.set_shader_parameter("chibi_altura", alt)
 				nuevo.set_shader_parameter("progreso_tinta", 0.0)
 				mi.set_surface_override_material(s, nuevo)
 				_mats_tinta_jugadores[idx].append(nuevo)
@@ -960,6 +984,9 @@ func _actualizar_tinta_jugador(idx: int):
 		objetivo_prog = 0.80
 	elif v == 0:
 		objetivo_prog = 1.0
+	for c_mi in _caras_jugadores[idx]:
+		if is_instance_valid(c_mi):
+			(c_mi as Node3D).visible = (v > 0)
 	for m in _mats_tinta_jugadores[idx]:
 		if is_instance_valid(m):
 			var sm := m as ShaderMaterial
