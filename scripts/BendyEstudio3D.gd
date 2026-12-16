@@ -11,6 +11,7 @@ const ESCENAS_CAPS := {
 	4: "res://escenas/bendy_cap4.tscn",
 	5: "res://escenas/bendy_cap5.tscn",
 }
+const SHADER_TINTA_CAP1 = preload("res://shaders/tinta_bendy.gdshader")
 
 const PAL_MADERA := Color(0.32, 0.21, 0.09)
 const PAL_OSCURO := Color(0.14, 0.09, 0.05)
@@ -21,6 +22,9 @@ var _cap_containers: Dictionary = {} # 1..5 -> Node3D
 var _cap_nodos_editor: Dictionary = {} # 1..5 -> BendyCapX
 var _suelo_cap1: MeshInstance3D = null
 var _tinta_cap1: MeshInstance3D = null
+var _olas_tinta_cap1: Array[MeshInstance3D] = []
+var _pozo_inmersion_cap1: MeshInstance3D = null
+var _p1_centro: Vector3 = Vector3.ZERO
 var _puerta_cap2: Node3D = null
 var _pozo_cap3: Node3D = null
 var _elevador_cabina_cap3: Node3D = null
@@ -163,9 +167,58 @@ func _construir_capitulo(cap: int):
 
 	# Suelo de seguridad sepia bajo el nivel del suelo real + props interactivos del capítulo
 	if cap == 1:
-		var p1 := obtener_transform_pack(1).origin
-		_suelo_cap1 = _caja(c, Vector3(14.0, 0.2, 14.0), p1 + Vector3(0, -0.45, 0), _mat_madera)
-		_tinta_cap1 = _caja(c, Vector3(13.6, 0.06, 13.6), p1 + Vector3(0, -0.52, 0), _mat_tinta)
+		_p1_centro = obtener_transform_pack(1).origin
+		_suelo_cap1 = _caja(c, Vector3(14.0, 0.2, 14.0), _p1_centro + Vector3(0, -0.45, 0), _mat_madera)
+
+		var mat_tinta_anim := ShaderMaterial.new()
+		mat_tinta_anim.shader = SHADER_TINTA_CAP1
+		mat_tinta_anim.set_shader_parameter("velocidad_flujo", Vector3(0.28, 0.04, 0.22))
+		mat_tinta_anim.set_shader_parameter("desplazamiento_vertice", 0.03)
+		mat_tinta_anim.set_shader_parameter("escala_ruido", 1.8)
+
+		_tinta_cap1 = MeshInstance3D.new()
+		var pm_t := PlaneMesh.new()
+		pm_t.size = Vector2(36.0, 36.0)
+		pm_t.subdivide_width = 40
+		pm_t.subdivide_depth = 40
+		_tinta_cap1.mesh = pm_t
+		_tinta_cap1.position = _p1_centro + Vector3(0, -0.35, 0)
+		_tinta_cap1.material_override = mat_tinta_anim
+		c.add_child(_tinta_cap1)
+
+		_olas_tinta_cap1.clear()
+		var dirs_ola := [
+			Vector3(0, 0, -1),
+			Vector3(0, 0, 1),
+			Vector3(-1, 0, 0),
+			Vector3(1, 0, 0),
+		]
+		for d in dirs_ola:
+			var ola := MeshInstance3D.new()
+			var pm_o := PlaneMesh.new()
+			pm_o.size = Vector2(12.0, 16.0)
+			pm_o.subdivide_width = 16
+			pm_o.subdivide_depth = 20
+			ola.mesh = pm_o
+			ola.position = _p1_centro + d * 15.0 + Vector3(0, -0.30, 0)
+			if absf(d.x) > 0.5:
+				ola.rotation.y = PI * 0.5
+			ola.material_override = mat_tinta_anim
+			c.add_child(ola)
+			_olas_tinta_cap1.append(ola)
+
+		var mat_inm := StandardMaterial3D.new()
+		mat_inm.albedo_color = Color(0.01, 0.008, 0.01)
+		mat_inm.roughness = 0.25
+		mat_inm.cull_mode = BaseMaterial3D.CULL_FRONT
+		_pozo_inmersion_cap1 = MeshInstance3D.new()
+		var bm_inm := BoxMesh.new()
+		bm_inm.size = Vector3(26.0, 16.0, 26.0)
+		_pozo_inmersion_cap1.mesh = bm_inm
+		_pozo_inmersion_cap1.position = _p1_centro + Vector3(0, -7.8, 0)
+		_pozo_inmersion_cap1.material_override = mat_inm
+		_pozo_inmersion_cap1.visible = false
+		c.add_child(_pozo_inmersion_cap1)
 	elif cap == 2:
 		var p2 := obtener_transform_pack(2).origin
 		_puerta_cap2 = Node3D.new()
@@ -268,10 +321,17 @@ func activar_capitulo(cap: int):
 			nodo.visible = (int(k) == cap)
 	if cap == 1:
 		if is_instance_valid(_suelo_cap1):
-			_suelo_cap1.position = Vector3(0, -0.1, 0)
+			_suelo_cap1.position = _p1_centro + Vector3(0, -0.45, 0)
 			_suelo_cap1.rotation = Vector3.ZERO
 		if is_instance_valid(_tinta_cap1):
-			_tinta_cap1.position = Vector3(0, -0.16, 0)
+			_tinta_cap1.position = _p1_centro + Vector3(0, -0.35, 0)
+		var dirs_ola := [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)]
+		for i in range(mini(dirs_ola.size(), _olas_tinta_cap1.size())):
+			if is_instance_valid(_olas_tinta_cap1[i]):
+				_olas_tinta_cap1[i].position = _p1_centro + dirs_ola[i] * 15.0 + Vector3(0, -0.30, 0)
+				_olas_tinta_cap1[i].visible = true
+		if is_instance_valid(_pozo_inmersion_cap1):
+			_pozo_inmersion_cap1.visible = false
 	elif cap == 2 and is_instance_valid(_puerta_cap2):
 		_puerta_cap2.rotation.y = 0.0
 	elif cap == 3:
@@ -291,37 +351,77 @@ func actualizar_palancas_cap4(activas: int):
 			var tw := create_tween()
 			tw.tween_property(b, "rotation_degrees:x", 42.0 if i < activas else -38.0, 0.35).set_trans(Tween.TRANS_BACK)
 
-func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_rect: ColorRect):
-	# 1. Tinta sube por los alrededores cubriendo el suelo (pausa dramática)
-	if is_instance_valid(_tinta_cap1):
-		var tw_t := create_tween()
-		tw_t.tween_property(_tinta_cap1, "position:y", 0.32, 1.8).set_trans(Tween.TRANS_SINE)
-		await tw_t.finished
-
-	# 2. Suelo se rompe y caen al vacío mirando hacia arriba con shake
+func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_rect: ColorRect, world_env: WorldEnvironment = null, tinta_overlay: ColorRect = null):
 	var pos_cam_orig := camara.position
+	var rot_cam_orig := camara.rotation
+
+	# 1. Leve temblor y llegada de la tinta desde los pasillos visibles hasta cubrir todo el suelo
+	var dirs_ola := [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)]
+	var tw_llegada := create_tween().set_parallel(true)
+	for i in range(mini(dirs_ola.size(), _olas_tinta_cap1.size())):
+		var ola := _olas_tinta_cap1[i]
+		if is_instance_valid(ola):
+			ola.position = _p1_centro + dirs_ola[i] * 14.5 + Vector3(0, 0.08, 0)
+			tw_llegada.tween_property(ola, "position", _p1_centro + dirs_ola[i] * 2.5 + Vector3(0, 0.08, 0), 2.3).set_trans(Tween.TRANS_SINE)
+	if is_instance_valid(_tinta_cap1):
+		_tinta_cap1.position.y = _p1_centro.y - 0.12
+		tw_llegada.tween_property(_tinta_cap1, "position:y", _p1_centro.y + 0.11, 1.3).set_delay(1.1).set_trans(Tween.TRANS_SINE)
+	tw_llegada.tween_method(func(_t: float):
+		camara.position = pos_cam_orig + Vector3(randf_range(-0.022, 0.022), randf_range(-0.022, 0.022), 0.0)
+	, 0.0, 1.0, 2.4)
+	await tw_llegada.finished
+
+	# 2. Pausa con la tinta corriendo por todo el escenario + leve temblor
+	var tw_pausa := create_tween()
+	tw_pausa.tween_method(func(_t: float):
+		camara.position = pos_cam_orig + Vector3(randf_range(-0.028, 0.028), randf_range(-0.028, 0.028), 0.0)
+	, 0.0, 1.0, 1.4)
+	await tw_pausa.finished
+
+	# 3. Caída dentro del volumen de tinta + niebla negra espesa para inmersión sin ver el vacío
+	if is_instance_valid(_pozo_inmersion_cap1):
+		_pozo_inmersion_cap1.visible = true
+	var fog_col_orig := Color(0.10, 0.07, 0.04)
+	var fog_beg_orig := 5.0
+	var fog_end_orig := 16.0
+	if world_env and world_env.environment:
+		fog_col_orig = world_env.environment.fog_light_color
+		fog_beg_orig = world_env.environment.fog_depth_begin
+		fog_end_orig = world_env.environment.fog_depth_end
+		world_env.environment.fog_light_color = Color(0.01, 0.008, 0.01)
+		world_env.environment.fog_depth_begin = 0.20
+		world_env.environment.fog_depth_end = 2.60
+
 	var tw_fall := create_tween().set_parallel(true)
 	if is_instance_valid(_suelo_cap1):
-		tw_fall.tween_property(_suelo_cap1, "position:y", -8.0, 1.8).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-		tw_fall.tween_property(_suelo_cap1, "rotation:x", 0.32, 1.8)
+		tw_fall.tween_property(_suelo_cap1, "position:y", _p1_centro.y - 8.5, 2.0).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		tw_fall.tween_property(_suelo_cap1, "rotation:x", 0.32, 2.0)
 	if is_instance_valid(mesa):
-		tw_fall.tween_property(mesa, "position:y", -8.0, 1.8).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		tw_fall.tween_property(mesa, "position:y", mesa.position.y - 8.0, 2.0).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	for av in avatares:
 		if is_instance_valid(av):
-			tw_fall.tween_property(av, "position:y", -8.0, 1.8).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+			tw_fall.tween_property(av, "position:y", av.position.y - 8.0, 2.0).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	if tinta_overlay:
+		tw_fall.tween_property(tinta_overlay, "color:a", 0.74, 0.65)
 
 	tw_fall.tween_method(func(t: float):
-		var shake := Vector3(randf_range(-0.09, 0.09), randf_range(-0.09, 0.09), 0.0)
+		var shake := Vector3(randf_range(-0.07, 0.07), randf_range(-0.07, 0.07), 0.0)
 		camara.position = pos_cam_orig + Vector3(0, lerpf(0.0, -7.2, t * t), 0) + shake
-		camara.rotation = Vector3(lerpf(-0.25, 1.25, t), camara.rotation.y, 0.0)
-	, 0.0, 1.0, 1.8)
-	tw_fall.tween_property(fade_rect, "color:a", 1.0, 1.15).set_delay(0.75)
+		camara.rotation = Vector3(lerpf(rot_cam_orig.x, 1.20, t), rot_cam_orig.y, 0.0)
+	, 0.0, 1.0, 2.0)
+	tw_fall.tween_property(fade_rect, "color:a", 1.0, 0.95).set_delay(1.15)
 	await tw_fall.finished
 
-	if is_instance_valid(mesa):
-		mesa.position.y = 0.0
+	if world_env and world_env.environment:
+		world_env.environment.fog_light_color = fog_col_orig
+		world_env.environment.fog_depth_begin = fog_beg_orig
+		world_env.environment.fog_depth_end = fog_end_orig
+	if tinta_overlay:
+		tinta_overlay.color.a = 0.0
+	if is_instance_valid(_pozo_inmersion_cap1):
+		_pozo_inmersion_cap1.visible = false
 	activar_capitulo(2)
-	await get_tree().create_timer(1.25).timeout
+	await get_tree().create_timer(1.0).timeout
 
 func transicion_cap2_a_3(camara: Camera3D, avatares: Array, fade_rect: ColorRect):
 	if is_instance_valid(_puerta_cap2):

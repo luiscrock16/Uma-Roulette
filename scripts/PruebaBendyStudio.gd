@@ -633,9 +633,11 @@ func _comprobar_transicion_capitulo():
 		await _avanzar_capitulo(4)
 
 func _avanzar_capitulo(nuevo_cap: int):
-	_lbl_estado.text = "¡Transición al Capítulo %d!" % nuevo_cap
+	_esperando = true
+	_set_botones_habilitados(false)
+	_lbl_estado.text = "¡Algo está ocurriendo...!" if nuevo_cap == 2 else "¡Transición al Capítulo %d!" % nuevo_cap
 	if nuevo_cap == 2:
-		await _estudio.transicion_cap1_a_2(_camara, _mesa, _avatares, _fade_rect)
+		await _estudio.transicion_cap1_a_2(_camara, _mesa, _avatares, _fade_rect, _world_env, _tinta_overlay)
 		_dar_objetos_cap2_todos()
 	elif nuevo_cap == 3:
 		await _estudio.transicion_cap2_a_3(_camara, _avatares, _fade_rect)
