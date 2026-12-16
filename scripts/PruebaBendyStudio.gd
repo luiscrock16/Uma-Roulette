@@ -130,7 +130,7 @@ func _construir_mesa():
 	add_child(_pivote_arma)
 	var tommy := TOMMY_GUN_GLB.instantiate() as Node3D
 	tommy.scale = Vector3(0.26, 0.26, 0.26)
-	tommy.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	tommy.rotation_degrees = Vector3(0.0, 0.0, 0.0)
 	_pivote_arma.add_child(tommy)
 
 	_contenedor_jugadores = Node3D.new()
@@ -159,11 +159,10 @@ func _colocar_jugadores():
 		var rot_y := 0.0
 		if i < asientos.size():
 			pos = asientos[i]["pos"]
-			rot_y = float(asientos[i]["rot_y"])
 		else:
 			var ang := (PI * 0.5) + (TAU / 4.0) * float(i)
 			pos = Vector3(cos(ang) * 1.72, 0.80, sin(ang) * 1.72)
-			rot_y = atan2(-pos.x, -pos.z)
+		rot_y = atan2(pos_arma.x - pos.x, pos_arma.z - pos.z)
 		_posiciones_asientos.append({"pos": pos, "rot_y": rot_y})
 
 		var av = ESCENA_CHIBI.instantiate()
@@ -246,8 +245,9 @@ func _actualizar_tablas_vidas_3d():
 
 func _colocar_camara_asiento_0():
 	var pos0: Vector3 = _posiciones_asientos[0]["pos"]
+	var pos_arma: Vector3 = _estudio.obtener_posicion_arma(_capitulo)
 	_camara.position = pos0 + Vector3(0.0, 0.78, 0.0)
-	_yaw_base = atan2(-pos0.x, -pos0.z) + PI
+	_yaw_base = atan2(pos_arma.x - pos0.x, pos_arma.z - pos0.z) + PI
 	_yaw_offset = 0.0
 	_camara.rotation = Vector3(-0.30, _yaw_base, 0.0)
 
