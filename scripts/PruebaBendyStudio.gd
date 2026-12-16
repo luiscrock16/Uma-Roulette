@@ -930,10 +930,11 @@ func _aplicar_shader_tinta_avatar(idx: int, av: Node3D, base_y: float):
 			var mat := mi.get_active_material(s)
 			if mat is ShaderMaterial:
 				var sm_orig := mat as ShaderMaterial
-				if sm_orig.shader and sm_orig.shader.resource_path.ends_with("uma_outline.gdshader"):
+				var sp_path := sm_orig.shader.resource_path if sm_orig.shader else ""
+				if sp_path.ends_with("uma_outline.gdshader"):
 					continue
-				if sm_orig.shader and sm_orig.shader.resource_path.ends_with("uma_chibi_face.gdshader"):
-					_caras_jugadores[idx].append(mi)
+				if sp_path.ends_with("uma_chibi_face.gdshader") or sp_path.ends_with("uma_expresion_atlas.gdshader"):
+					_caras_jugadores[idx].append({"mi": mi, "s": s, "orig": sm_orig})
 					continue
 				var tex_p := ""
 				var tex_v = sm_orig.get_shader_parameter("albedo_tex")
@@ -984,9 +985,20 @@ func _actualizar_tinta_jugador(idx: int):
 		objetivo_prog = 0.80
 	elif v == 0:
 		objetivo_prog = 1.0
-	for c_mi in _caras_jugadores[idx]:
-		if is_instance_valid(c_mi):
-			(c_mi as Node3D).visible = (v > 0)
+	for c_item in _caras_jugadores[idx]:
+		if c_item is Dictionary:
+			var mi := c_item["mi"] as MeshInstance3D
+			var s := int(c_item["s"])
+			var orig := c_item["orig"] as Material
+			if is_instance_valid(mi):
+				if v == 0:
+					var mat_neg := StandardMaterial3D.new()
+					mat_neg.albedo_color = Color(0.012, 0.010, 0.012)
+					mat_neg.roughness = 0.04
+					mat_neg.specular = 0.9
+					mi.set_surface_override_material(s, mat_neg)
+				else:
+					mi.set_surface_override_material(s, orig)
 	for m in _mats_tinta_jugadores[idx]:
 		if is_instance_valid(m):
 			var sm := m as ShaderMaterial

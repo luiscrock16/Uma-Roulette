@@ -111,7 +111,7 @@ void fragment() {
 		float umbral = mix(1.08, -0.08, prog_ef);
 		mask_tinta = smoothstep(umbral - 0.05, umbral + 0.05, campo);
 		if (prog_ef <= 0.002) mask_tinta = 0.0;
-		if (prog_ef >= 0.998) mask_tinta = 1.0;
+		if (prog_ef >= 0.998 || progreso_tinta >= 0.96) mask_tinta = 1.0;
 
 		float fresnel = pow(1.0 - clamp(dot(n_pert_view, VIEW), 0.0, 1.0), 3.0);
 		vec3 ink_col = mix(color_tinta.rgb, color_brillo_borde.rgb * 0.35, fresnel * intensidad_rim * 0.4);

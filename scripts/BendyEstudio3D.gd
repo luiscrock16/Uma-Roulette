@@ -172,9 +172,14 @@ func _construir_capitulo(cap: int):
 
 		var mat_tinta_anim := ShaderMaterial.new()
 		mat_tinta_anim.shader = SHADER_TINTA_CAP1
-		mat_tinta_anim.set_shader_parameter("velocidad_flujo", Vector3(0.28, 0.04, 0.22))
-		mat_tinta_anim.set_shader_parameter("desplazamiento_vertice", 0.03)
+		mat_tinta_anim.set_shader_parameter("desplazamiento_vertice", 0.08)
+		mat_tinta_anim.set_shader_parameter("frecuencia_ola", 2.0)
 		mat_tinta_anim.set_shader_parameter("escala_ruido", 1.8)
+
+		var mat_ola_pasillo := mat_tinta_anim.duplicate() as ShaderMaterial
+		mat_ola_pasillo.set_shader_parameter("desplazamiento_vertice", 0.22)
+		mat_ola_pasillo.set_shader_parameter("frecuencia_ola", 2.6)
+		mat_ola_pasillo.set_shader_parameter("velocidad_flujo_agua", 1.6)
 
 		_tinta_cap1 = MeshInstance3D.new()
 		var pm_t := PlaneMesh.new()
@@ -198,18 +203,19 @@ func _construir_capitulo(cap: int):
 				if ch is Node3D:
 					(ch as Node3D).visible = false
 					wps.append((ch as Node3D).global_position)
-			var tam_box := Vector3(4.5, 0.28, 6.0)
+			var tam_box := Vector3(4.5, 1.25, 6.0)
 			if ref_t.mesh is BoxMesh:
 				var bs := (ref_t.mesh as BoxMesh).size
-				tam_box = Vector3(bs.x, 0.28, bs.z)
+				tam_box = Vector3(bs.x, 1.25, bs.z)
 			var ola := MeshInstance3D.new()
 			var bm_o := BoxMesh.new()
 			bm_o.size = tam_box
-			bm_o.subdivide_width = 14
-			bm_o.subdivide_depth = 14
+			bm_o.subdivide_width = 18
+			bm_o.subdivide_height = 8
+			bm_o.subdivide_depth = 18
 			ola.mesh = bm_o
 			ola.position = ref_t.global_position + Vector3(0, -1.5, 0)
-			ola.material_override = mat_tinta_anim
+			ola.material_override = mat_ola_pasillo
 			ola.visible = false
 			c.add_child(ola)
 			_olas_tinta_cap1.append({
@@ -376,13 +382,13 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 			continue
 		var ini: Vector3 = d_ola.get("inicio", _p1_centro)
 		var wps: Array = d_ola.get("waypoints", [])
-		ola.position = ini + Vector3(0, -0.35, 0)
+		ola.position = ini + Vector3(0, -0.05, 0)
 		ola.visible = true
 		if not wps.is_empty():
 			var tw_path := create_tween()
 			var paso_t := dur_ruta / float(wps.size())
 			for wp in wps:
-				var destino_wp: Vector3 = (wp as Vector3) + Vector3(0, -0.35, 0)
+				var destino_wp: Vector3 = (wp as Vector3) + Vector3(0, -0.05, 0)
 				tw_path.tween_property(ola, "position", destino_wp, paso_t).set_trans(Tween.TRANS_SINE)
 	tw_llegada.tween_method(func(_t: float):
 		camara.position = pos_cam_orig + Vector3(randf_range(-0.022, 0.022), randf_range(-0.022, 0.022), 0.0)

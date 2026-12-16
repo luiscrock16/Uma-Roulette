@@ -153,9 +153,8 @@ func _construir_chibi_prueba():
 			var mat := mi.get_active_material(s)
 			if mat is ShaderMaterial:
 				var sm_orig := mat as ShaderMaterial
-				if sm_orig.shader and sm_orig.shader.resource_path.ends_with("uma_outline.gdshader"):
-					continue
-				if sm_orig.shader and sm_orig.shader.resource_path.ends_with("uma_chibi_face.gdshader"):
+				var sp_path := sm_orig.shader.resource_path if sm_orig.shader else ""
+				if sp_path.ends_with("uma_outline.gdshader") or sp_path.ends_with("uma_chibi_face.gdshader") or sp_path.ends_with("uma_expresion_atlas.gdshader"):
 					continue
 				var nuevo := ShaderMaterial.new()
 				nuevo.shader = SHADER_CHIBI_TINTA
