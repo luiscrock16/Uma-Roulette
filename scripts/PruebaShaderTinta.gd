@@ -1,9 +1,15 @@
 extends Node3D
 
 const SHADER_TINTA = preload("res://shaders/tinta_bendy.gdshader")
+const SHADER_CHIBI_TINTA = preload("res://shaders/uma_chibi_tinta_parcial.gdshader")
+const ESCENA_CHIBI = preload("res://escenas/personaje_chibi_3d.tscn")
+const SCRIPT_CHIBI_FULL = preload("res://scripts/PersonajeChibi3D_Full.gd")
 
 var _mat_tinta: ShaderMaterial = null
 var _mat_tinta_charco: ShaderMaterial = null
+var _mats_chibi_tinta: Array[ShaderMaterial] = []
+var _chibi_prueba: Node3D = null
+var _slider_chibi: HSlider = null
 var _camara: Camera3D = null
 var _pivote_cam: Node3D = null
 var _rot_x: float = -0.35
@@ -14,6 +20,7 @@ var _arrastrando: bool = false
 func _ready():
 	_construir_entorno()
 	_construir_objetos_prueba()
+	_construir_chibi_prueba()
 	_construir_camara()
 	_construir_hud()
 
@@ -128,6 +135,73 @@ func _construir_objetos_prueba():
 	pared.material_override = _mat_tinta
 	add_child(pared)
 
+func _construir_chibi_prueba():
+	_mats_chibi_tinta.clear()
+	_chibi_prueba = ESCENA_CHIBI.instantiate()
+	_chibi_prueba.set_script(SCRIPT_CHIBI_FULL)
+	add_child(_chibi_prueba)
+	_chibi_prueba.position = Vector3(0.0, 0.02, 1.55)
+	_chibi_prueba.configurar(1, "Prueba Tinta", 0, false)
+	_chibi_prueba.establecer_sentado(false)
+	_chibi_prueba.establecer_animacion("idle")
+
+	for m in _chibi_prueba.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if not mi or not mi.mesh:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			var mat := mi.get_active_material(s)
+			if mat is ShaderMaterial:
+				var sm_orig := mat as ShaderMaterial
+				if sm_orig.shader and sm_orig.shader.resource_path.ends_with("uma_outline.gdshader"):
+					continue
+				if sm_orig.shader and sm_orig.shader.resource_path.ends_with("uma_chibi_face.gdshader"):
+					continue
+				var nuevo := ShaderMaterial.new()
+				nuevo.shader = SHADER_CHIBI_TINTA
+				nuevo.set_shader_parameter("albedo_tex", sm_orig.get_shader_parameter("albedo_tex"))
+				var ht = sm_orig.get_shader_parameter("has_texture")
+				nuevo.set_shader_parameter("has_texture", ht if ht != null else true)
+				var ac = sm_orig.get_shader_parameter("albedo_color")
+				nuevo.set_shader_parameter("albedo_color", ac if ac != null else Color.WHITE)
+				var asc = sm_orig.get_shader_parameter("alpha_scissor")
+				nuevo.set_shader_parameter("alpha_scissor", asc if asc != null else 0.35)
+				nuevo.set_shader_parameter("chibi_base_y", 0.02)
+				nuevo.set_shader_parameter("chibi_altura", 1.25)
+				nuevo.set_shader_parameter("progreso_tinta", 0.45)
+				mi.set_surface_override_material(s, nuevo)
+				_mats_chibi_tinta.append(nuevo)
+			elif mat is StandardMaterial3D:
+				var st := mat as StandardMaterial3D
+				var nuevo := ShaderMaterial.new()
+				nuevo.shader = SHADER_CHIBI_TINTA
+				nuevo.set_shader_parameter("albedo_tex", st.albedo_texture)
+				nuevo.set_shader_parameter("has_texture", st.albedo_texture != null)
+				nuevo.set_shader_parameter("albedo_color", st.albedo_color)
+				nuevo.set_shader_parameter("chibi_base_y", 0.02)
+				nuevo.set_shader_parameter("chibi_altura", 1.25)
+				nuevo.set_shader_parameter("progreso_tinta", 0.45)
+				mi.set_surface_override_material(s, nuevo)
+				_mats_chibi_tinta.append(nuevo)
+
+func _set_chibi_param(nombre: String, val):
+	for m in _mats_chibi_tinta:
+		if is_instance_valid(m):
+			m.set_shader_parameter(nombre, val)
+
+func _animar_eliminacion_chibi():
+	if _slider_chibi:
+		_slider_chibi.value = 0.0
+	_set_chibi_param("progreso_tinta", 0.0)
+	if is_instance_valid(_chibi_prueba):
+		_chibi_prueba.establecer_expresion("aturdido")
+	var tw := create_tween()
+	tw.tween_method(func(t: float):
+		_set_chibi_param("progreso_tinta", t)
+		if _slider_chibi:
+			_slider_chibi.set_value_no_signal(t)
+	, 0.0, 1.0, 2.4).set_trans(Tween.TRANS_SINE)
+
 func _construir_camara():
 	_pivote_cam = Node3D.new()
 	_pivote_cam.position = Vector3(0.0, 1.1, 0.0)
@@ -181,9 +255,36 @@ func _construir_hud():
 	_agregar_slider(vb, "Brillo Borde (Rim)", 0.0, 1.5, 0.35, func(v: float):
 		_mat_tinta.set_shader_parameter("intensidad_rim", v)
 		_mat_tinta_charco.set_shader_parameter("intensidad_rim", v)
+		_set_chibi_param("intensidad_rim", v)
 	)
 
-func _agregar_slider(padre: Control, nombre: String, mn: float, mx: float, ini: float, cb: Callable):
+	var sep := HSeparator.new()
+	vb.add_child(sep)
+
+	var lbl_chibi := Label.new()
+	lbl_chibi.text = "PRUEBA EN CHIBI (PARCIAL):"
+	lbl_chibi.add_theme_font_size_override("font_size", 12)
+	vb.add_child(lbl_chibi)
+
+	_slider_chibi = _agregar_slider(vb, "Cobertura Chibi", 0.0, 1.0, 0.45, func(v: float):
+		_set_chibi_param("progreso_tinta", v)
+	)
+
+	var hb_modos := HBoxContainer.new()
+	vb.add_child(hb_modos)
+	for par in [["Sube", 0], ["Cae", 1], ["Manchas", 2]]:
+		var b := Button.new()
+		b.text = str(par[0])
+		var modo_id := int(par[1])
+		b.pressed.connect(func(): _set_chibi_param("modo_cobertura", modo_id))
+		hb_modos.add_child(b)
+
+	var btn_elim := Button.new()
+	btn_elim.text = "Animar Eliminación (0 -> 100%)"
+	btn_elim.pressed.connect(_animar_eliminacion_chibi)
+	vb.add_child(btn_elim)
+
+func _agregar_slider(padre: Control, nombre: String, mn: float, mx: float, ini: float, cb: Callable) -> HSlider:
 	var lbl := Label.new()
 	lbl.text = "%s: %.2f" % [nombre, ini]
 	lbl.add_theme_font_size_override("font_size", 12)
@@ -199,6 +300,7 @@ func _agregar_slider(padre: Control, nombre: String, mn: float, mx: float, ini: 
 		cb.call(v)
 	)
 	padre.add_child(sl)
+	return sl
 
 func _unhandled_input(event: InputEvent):
 	if event is InputEventMouseButton:
