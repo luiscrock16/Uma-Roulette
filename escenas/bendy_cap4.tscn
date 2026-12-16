@@ -1,7 +1,7 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/BendyCapituloEditor.gd" id="1_cap"]
-[ext_resource type="PackedScene" path="res://assets/modelos/bendy/completos/cap4_bendyland_completo.glb" id="2_glb"]
+[ext_resource type="PackedScene" path="res://assets/modelos/bendy/cap4.glb" id="2_glb"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_mesa"]
 size = Vector3(2.45, 0.14, 2.45)
@@ -12,14 +12,16 @@ numero_capitulo = 4
 limpiar_emision_blanca = true
 
 [node name="EscenarioGLB" parent="." instance=ExtResource("2_glb")]
+transform = Transform3D(14, 0, 0, 0, 14, 0, 0, 0, 14, 0.04281807, 0.10359383, -0.09476662)
 
 [node name="LuzSepia1" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49.61, 4.2, -2.09)
 light_color = Color(1, 0.78, 0.4, 1)
-light_energy = 2.2
-omni_range = 24.0
+light_energy = 2.4
+omni_range = 26.0
 
 [node name="PackMesaJugadores" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49.607845, 0.6482154, -2.0905151)
 
 [node name="MesaReferencia" type="MeshInstance3D" parent="PackMesaJugadores"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
