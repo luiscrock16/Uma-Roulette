@@ -13,6 +13,7 @@ uniform vec3 rim_color : source_color = vec3(1.0, 0.96, 0.92);
 // Parámetros de cobertura parcial de tinta Bendy
 uniform float progreso_tinta : hint_range(0.0, 1.0) = 0.45;
 uniform int modo_cobertura = 0; // 0: Sube (pies->cabeza), 1: Cae (cabeza->pies), 2: Manchas 3D
+uniform bool es_rostro = false;
 uniform float chibi_base_y = 0.0;
 uniform float chibi_altura = 1.25;
 
@@ -95,6 +96,7 @@ void fragment() {
 	vec3 n_pert_view = normalize((VIEW_MATRIX * vec4(n_pert_world, 0.0)).xyz);
 
 	// Máscara parcial según el modo seleccionado
+	float prog_ef = es_rostro ? clamp((progreso_tinta - 0.58) / 0.42, 0.0, 1.0) : progreso_tinta;
 	float y_norm = clamp((v_world_pos.y - chibi_base_y) / max(chibi_altura, 0.1), 0.0, 1.0);
 	float campo = 0.0;
 	if (modo_cobertura == 0) {
@@ -104,14 +106,14 @@ void fragment() {
 		// Cae desde la cabeza hacia los pies
 		campo = y_norm * 0.78 + h0 * 0.28;
 	} else {
-		// Manchas orgánicas 3D por distintas partes del cuerpo
-		campo = h0;
+		// Manchas orgánicas 3D por distintas partes del cuerpo (el rostro/cabeza al final)
+		campo = h0 - smoothstep(0.55, 0.90, y_norm) * 0.25;
 	}
 
-	float umbral = mix(1.08, -0.08, progreso_tinta);
+	float umbral = mix(1.08, -0.08, prog_ef);
 	float mask_tinta = smoothstep(umbral - 0.05, umbral + 0.05, campo);
-	if (progreso_tinta <= 0.002) mask_tinta = 0.0;
-	if (progreso_tinta >= 0.998) mask_tinta = 1.0;
+	if (prog_ef <= 0.002) mask_tinta = 0.0;
+	if (prog_ef >= 0.998) mask_tinta = 1.0;
 
 	// Mezclar apariencia toon original con tinta líquida brillante
 	float fresnel = pow(1.0 - clamp(dot(n_pert_view, VIEW), 0.0, 1.0), 3.0);

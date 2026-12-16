@@ -5,8 +5,10 @@ extends Node3D
 
 const ESCENA_CHIBI = preload("res://escenas/personaje_chibi_3d.tscn")
 const SCRIPT_CHIBI_FULL = preload("res://scripts/PersonajeChibi3D_Full.gd")
-const ESCOPETA_SCRIPT = preload("res://scripts/EscopetaTematica3D.gd")
+const TOMMY_GUN_GLB = preload("res://assets/models/batim_tommy_gun.glb")
 const ESTUDIO_SCRIPT = preload("res://scripts/BendyEstudio3D.gd")
+const SHADER_CHIBI_TINTA = preload("res://shaders/uma_chibi_tinta_parcial.gdshader")
+const SHADER_TINTA = preload("res://shaders/tinta_bendy.gdshader")
 
 const SFX_CARGADO = "res://assets/sfx/disparo_cargado.ogg"
 const SFX_VACIO = "res://assets/sfx/disparo_vacio.ogg"
@@ -21,6 +23,7 @@ var _mesa: Node3D = null
 var _pivote_arma: Node3D = null
 var _contenedor_jugadores: Node3D = null
 var _avatares: Array[Node3D] = []
+var _mats_tinta_jugadores: Array[Array] = [[], [], [], []]
 var _posiciones_asientos: Array[Dictionary] = []
 
 var _capitulo: int = 1
@@ -125,8 +128,10 @@ func _construir_mesa():
 	_pivote_arma = Node3D.new()
 	_pivote_arma.position = Vector3(0, 1.06, 0)
 	add_child(_pivote_arma)
-	var esc = ESCOPETA_SCRIPT.new()
-	_pivote_arma.add_child(esc)
+	var tommy := TOMMY_GUN_GLB.instantiate() as Node3D
+	tommy.scale = Vector3(0.26, 0.26, 0.26)
+	tommy.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	_pivote_arma.add_child(tommy)
 
 	_contenedor_jugadores = Node3D.new()
 	add_child(_contenedor_jugadores)
@@ -172,6 +177,8 @@ func _colocar_jugadores():
 		av.establecer_animacion("sentado_idle")
 		av.visible = (i != 0) and (_vidas[i] > 0)
 		_avatares.append(av)
+		_aplicar_shader_tinta_avatar(i, av, pos.y)
+		_actualizar_tinta_jugador(i)
 
 	_construir_tablas_vidas_3d()
 	_colocar_camara_asiento_0()
@@ -529,6 +536,7 @@ func _usar_objeto(pid: int, idx_obj: int):
 		_lbl_estado.text = "¡Hacha usada! El próximo disparo hará DAÑO x2."
 	elif tipo == "SOPA":
 		_vidas[pid] = mini(6, _vidas[pid] + 1)
+		_actualizar_tinta_jugador(pid)
 		_lbl_estado.text = "Sopa de tinta tomada (+1 vida)."
 	elif tipo == "CASETE":
 		if pid == 0:
@@ -591,9 +599,13 @@ func _resolver_disparo(tirador: int, objetivo: int):
 	if viva:
 		_vidas[objetivo] = maxi(0, _vidas[objetivo] - dano)
 		_danos_cap1 += 1
+		_efecto_splash_tinta(pos_obj + Vector3(0, 0.62, 0))
 		if is_instance_valid(_avatares[objetivo]):
 			_avatares[objetivo].establecer_expresion("impacto")
+		_actualizar_tinta_jugador(objetivo)
 		_lbl_estado.text = "¡DISPARO VIVO! S%d pierde %d vida(s)." % [objetivo + 1, dano]
+		if _vidas[objetivo] <= 0:
+			await get_tree().create_timer(0.85).timeout
 	else:
 		_lbl_estado.text = "Click... Bala muerta."
 
@@ -889,6 +901,100 @@ func _eleccion_final_cap5():
 	else:
 		_tinta_overlay.color.a = 0.92
 		_lbl_estado.text = "¡BENDY TE DEVORÓ! Fin del ciclo."
+
+func _aplicar_shader_tinta_avatar(idx: int, av: Node3D, base_y: float):
+	_mats_tinta_jugadores[idx] = []
+	for m in av.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if not mi or not mi.mesh:
+			continue
+		var nombre_m := mi.name.to_lower()
+		var es_rostro := ("cabeza" in nombre_m or "cara" in nombre_m or "rostro" in nombre_m or "head" in nombre_m)
+		for s in range(mi.mesh.get_surface_count()):
+			var mat := mi.get_active_material(s)
+			if mat is ShaderMaterial:
+				var sm_orig := mat as ShaderMaterial
+				if sm_orig.shader and sm_orig.shader.resource_path.ends_with("uma_outline.gdshader"):
+					continue
+				if sm_orig.shader and sm_orig.shader.resource_path.ends_with("uma_chibi_face.gdshader"):
+					continue
+				var nuevo := ShaderMaterial.new()
+				nuevo.shader = SHADER_CHIBI_TINTA
+				nuevo.set_shader_parameter("albedo_tex", sm_orig.get_shader_parameter("albedo_tex"))
+				var ht = sm_orig.get_shader_parameter("has_texture")
+				nuevo.set_shader_parameter("has_texture", ht if ht != null else true)
+				var ac = sm_orig.get_shader_parameter("albedo_color")
+				nuevo.set_shader_parameter("albedo_color", ac if ac != null else Color.WHITE)
+				var asc = sm_orig.get_shader_parameter("alpha_scissor")
+				nuevo.set_shader_parameter("alpha_scissor", asc if asc != null else 0.35)
+				nuevo.set_shader_parameter("modo_cobertura", 2)
+				nuevo.set_shader_parameter("es_rostro", es_rostro)
+				nuevo.set_shader_parameter("chibi_base_y", base_y - 0.15)
+				nuevo.set_shader_parameter("chibi_altura", 1.15)
+				nuevo.set_shader_parameter("progreso_tinta", 0.0)
+				mi.set_surface_override_material(s, nuevo)
+				_mats_tinta_jugadores[idx].append(nuevo)
+			elif mat is StandardMaterial3D:
+				var st := mat as StandardMaterial3D
+				var nuevo := ShaderMaterial.new()
+				nuevo.shader = SHADER_CHIBI_TINTA
+				nuevo.set_shader_parameter("albedo_tex", st.albedo_texture)
+				nuevo.set_shader_parameter("has_texture", st.albedo_texture != null)
+				nuevo.set_shader_parameter("albedo_color", st.albedo_color)
+				nuevo.set_shader_parameter("modo_cobertura", 2)
+				nuevo.set_shader_parameter("es_rostro", es_rostro)
+				nuevo.set_shader_parameter("chibi_base_y", base_y - 0.15)
+				nuevo.set_shader_parameter("chibi_altura", 1.15)
+				nuevo.set_shader_parameter("progreso_tinta", 0.0)
+				mi.set_surface_override_material(s, nuevo)
+				_mats_tinta_jugadores[idx].append(nuevo)
+
+func _actualizar_tinta_jugador(idx: int):
+	if idx < 0 or idx >= _mats_tinta_jugadores.size():
+		return
+	var v := clampi(_vidas[idx], 0, 6)
+	var objetivo_prog := clampf(float(6 - v) / 6.0, 0.0, 1.0)
+	if v == 1:
+		objetivo_prog = 0.80
+	elif v == 0:
+		objetivo_prog = 1.0
+	for m in _mats_tinta_jugadores[idx]:
+		if is_instance_valid(m):
+			var sm := m as ShaderMaterial
+			var act: float = float(sm.get_shader_parameter("progreso_tinta"))
+			var tw := create_tween()
+			tw.tween_method(func(p: float):
+				if is_instance_valid(sm):
+					sm.set_shader_parameter("progreso_tinta", p)
+			, act, objetivo_prog, 0.45)
+
+func _efecto_splash_tinta(origen: Vector3):
+	var cont := Node3D.new()
+	cont.position = origen
+	add_child(cont)
+
+	var mat_sp := ShaderMaterial.new()
+	mat_sp.shader = SHADER_TINTA
+
+	var gm := SphereMesh.new()
+	gm.radius = 0.06
+	gm.height = 0.12
+	gm.radial_segments = 10
+	gm.rings = 6
+
+	var tw := create_tween().set_parallel(true)
+	for k in range(18):
+		var gota := MeshInstance3D.new()
+		gota.mesh = gm
+		gota.material_override = mat_sp
+		gota.scale = Vector3.ONE * randf_range(0.55, 1.45)
+		cont.add_child(gota)
+		var dir := Vector3(randf_range(-1.0, 1.0), randf_range(0.1, 1.1), randf_range(-1.0, 1.0)).normalized()
+		var dist := randf_range(0.45, 1.35)
+		var destino := dir * dist + Vector3(0, -0.55, 0)
+		tw.tween_property(gota, "position", destino, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(gota, "scale", Vector3(0.01, 0.01, 0.01), 0.48).set_delay(0.15)
+	tw.finished.connect(cont.queue_free)
 
 func _reproducir_sfx(ruta: String):
 	if not ResourceLoader.exists(ruta): return
