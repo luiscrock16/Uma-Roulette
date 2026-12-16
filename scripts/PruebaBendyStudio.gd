@@ -40,7 +40,9 @@ var _yaw_offset: float = 0.0
 
 var _hud: CanvasLayer = null
 var _fade_rect: ColorRect = null
+var _lbl_transicion: Label = null
 var _tinta_overlay: ColorRect = null
+var _tablas_vidas: Array[Array] = []
 var _lbl_cap: Label = null
 var _lbl_estado: Label = null
 var _lbl_balas: Label = null
@@ -154,7 +156,57 @@ func _colocar_jugadores():
 		av.visible = (i != 0) and (_vidas[i] > 0)
 		_avatares.append(av)
 
+	_construir_tablas_vidas_3d()
 	_colocar_camara_asiento_0()
+
+func _construir_tablas_vidas_3d():
+	_tablas_vidas.clear()
+	for n in _mesa.get_children():
+		if n.name.begins_with("TablaVidas_"):
+			n.queue_free()
+	var mat_viva := StandardMaterial3D.new()
+	mat_viva.albedo_color = Color(0.95, 0.72, 0.20)
+	mat_viva.emission_enabled = true
+	mat_viva.emission = Color(0.65, 0.42, 0.08)
+	mat_viva.emission_energy_multiplier = 0.75
+	var mat_muerta := StandardMaterial3D.new()
+	mat_muerta.albedo_color = Color(0.14, 0.10, 0.08)
+	for i in range(4):
+		var ang := (PI * 0.5) + (TAU / 4.0) * float(i)
+		var cont := Node3D.new()
+		cont.name = "TablaVidas_%d" % i
+		cont.position = Vector3(cos(ang) * 0.88, 0.84, sin(ang) * 0.88)
+		cont.rotation.y = atan2(-cont.position.x, -cont.position.z)
+		_mesa.add_child(cont)
+		var base := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.46, 0.035, 0.12)
+		base.mesh = bm
+		var mat_b := StandardMaterial3D.new()
+		mat_b.albedo_color = Color(0.22, 0.14, 0.08)
+		base.material_override = mat_b
+		cont.add_child(base)
+		var cubos: Array = []
+		for k in range(6):
+			var c := MeshInstance3D.new()
+			var cm := BoxMesh.new()
+			cm.size = Vector3(0.055, 0.045, 0.065)
+			c.mesh = cm
+			c.position = Vector3(-0.175 + float(k) * 0.07, 0.035, 0.0)
+			c.set_meta("mat_viva", mat_viva)
+			c.set_meta("mat_muerta", mat_muerta)
+			cont.add_child(c)
+			cubos.append(c)
+		_tablas_vidas.append(cubos)
+	_actualizar_tablas_vidas_3d()
+
+func _actualizar_tablas_vidas_3d():
+	for i in range(mini(4, _tablas_vidas.size())):
+		var cubos: Array = _tablas_vidas[i]
+		for k in range(cubos.size()):
+			var c := cubos[k] as MeshInstance3D
+			if is_instance_valid(c):
+				c.material_override = c.get_meta("mat_viva") if k < _vidas[i] else c.get_meta("mat_muerta")
 
 func _colocar_camara_asiento_0():
 	var pos0: Vector3 = _posiciones_asientos[0]["pos"]
@@ -269,6 +321,21 @@ func _construir_hud():
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(_fade_rect)
 
+	_lbl_transicion = Label.new()
+	_lbl_transicion.set_anchors_preset(Control.PRESET_CENTER)
+	_lbl_transicion.offset_left = -360.0
+	_lbl_transicion.offset_right = 360.0
+	_lbl_transicion.offset_top = -90.0
+	_lbl_transicion.offset_bottom = 90.0
+	_lbl_transicion.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_transicion.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_transicion.add_theme_font_size_override("font_size", 42)
+	_lbl_transicion.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44))
+	_lbl_transicion.add_theme_color_override("font_outline_color", Color.BLACK)
+	_lbl_transicion.add_theme_constant_override("outline_size", 8)
+	_lbl_transicion.visible = false
+	_hud.add_child(_lbl_transicion)
+
 func _iniciar_partida(con_cinematica: bool):
 	_vidas = [6, 6, 6, 6]
 	_objetos = [[], [], [], []]
@@ -371,6 +438,7 @@ func _actualizar_ui_estado():
 		if is_instance_valid(_avatares[i]):
 			_avatares[i].visible = (_vidas[i] > 0)
 			_avatares[i].establecer_texto_extra("Vidas: %d/6" % _vidas[i])
+	_actualizar_tablas_vidas_3d()
 	_actualizar_hud_objetos()
 
 func _preparar_turno():
@@ -538,6 +606,17 @@ func _avanzar_capitulo(nuevo_cap: int):
 
 	_capitulo = nuevo_cap
 	_colocar_jugadores()
+	var titulos_cap := {
+		2: "CAPÍTULO 2\nLA VIEJA CANCIÓN",
+		3: "CAPÍTULO 3\nSUBE Y BAJA",
+		4: "CAPÍTULO 4\nMARAVILLAS COLOSALES",
+		5: "CAPÍTULO 5\nEL ÚLTIMO REEL",
+	}
+	if _lbl_transicion:
+		_lbl_transicion.text = str(titulos_cap.get(nuevo_cap, "CAPÍTULO %d" % nuevo_cap))
+		_lbl_transicion.visible = true
+		await get_tree().create_timer(1.6).timeout
+		_lbl_transicion.visible = false
 	var tw_f := create_tween()
 	tw_f.tween_property(_fade_rect, "color:a", 0.0, 0.85)
 	await tw_f.finished
@@ -709,10 +788,8 @@ func _evento_bendy_te_sonrie():
 
 	if elegido[1]:
 		if randf() < 0.5:
-			var pool := ["INTERRUPTOR", "CASETE", "HACHA", "SOPA"]
-			_objetos[0].append(pool[randi() % pool.size()])
-			_objetos[0].append(pool[randi() % pool.size()])
-			_lbl_estado.text = "¡Bendy te sonrió! Recibes 2 objetos."
+			_lbl_estado.text = "¡Bendy te sonrió! Elige 2 objetos."
+			await _elegir_2_objetos_cap5()
 		else:
 			_fallos_bendy_cap5 += 1
 			_tinta_overlay.color.a = 0.55
@@ -724,6 +801,38 @@ func _evento_bendy_te_sonrie():
 			await get_tree().create_timer(1.4).timeout
 			var tw := create_tween()
 			tw.tween_property(_tinta_overlay, "color:a", 0.0, 1.2)
+
+func _elegir_2_objetos_cap5():
+	var elegidos := 0
+	var pool := ["INTERRUPTOR", "CASETE", "HACHA", "SOPA"]
+	while elegidos < 2:
+		for c in _modal_container.get_children(): c.queue_free()
+		var vb := VBoxContainer.new()
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		_modal_container.add_child(vb)
+		var lbl := Label.new()
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.text = "¡BENDY TE SONRIÓ!\nElige objeto %d de 2:" % (elegidos + 1)
+		vb.add_child(lbl)
+		var hb := HBoxContainer.new()
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.add_child(hb)
+		var picked := [false]
+		for id_o in pool:
+			var btn := Button.new()
+			btn.text = _nombre_objeto(id_o)
+			var oid: String = id_o
+			btn.pressed.connect(func():
+				_objetos[0].append(oid)
+				picked[0] = true
+			)
+			hb.add_child(btn)
+		_modal_container.visible = true
+		while not picked[0]:
+			await get_tree().process_frame
+		_modal_container.visible = false
+		elegidos += 1
+	_actualizar_ui_estado()
 
 func _eleccion_final_cap5():
 	for c in _modal_container.get_children(): c.queue_free()
