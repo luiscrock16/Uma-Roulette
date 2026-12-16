@@ -4,12 +4,12 @@ extends Node3D
 # Integra los modelos adaptados cap1.glb .. cap5.glb en sus posiciones de juego,
 # aplica iluminación sepia atmosférica, tinta creciente y el descenso en bucle del elevador en Cap 3.
 
-const GLB_CAPS := {
-	1: "res://assets/modelos/bendy/cap1.glb",
-	2: "res://assets/modelos/bendy/cap2.glb",
-	3: "res://assets/modelos/bendy/cap3.glb",
-	4: "res://assets/modelos/bendy/cap4.glb",
-	5: "res://assets/modelos/bendy/cap5.glb",
+const ESCENAS_CAPS := {
+	1: "res://escenas/bendy_cap1.tscn",
+	2: "res://escenas/bendy_cap2.tscn",
+	3: "res://escenas/bendy_cap3.tscn",
+	4: "res://escenas/bendy_cap4.tscn",
+	5: "res://escenas/bendy_cap5.tscn",
 }
 
 const PAL_MADERA := Color(0.32, 0.21, 0.09)
@@ -18,6 +18,7 @@ const PAL_TINTA := Color(0.03, 0.02, 0.03)
 const PAL_CREMA := Color(0.86, 0.70, 0.36)
 
 var _cap_containers: Dictionary = {} # 1..5 -> Node3D
+var _cap_nodos_editor: Dictionary = {} # 1..5 -> BendyCapX
 var _suelo_cap1: MeshInstance3D = null
 var _tinta_cap1: MeshInstance3D = null
 var _puerta_cap2: Node3D = null
@@ -150,29 +151,19 @@ func _construir_capitulo(cap: int):
 	add_child(c)
 	_cap_containers[cap] = c
 
-	var escalas_cap := {1: 1.40, 2: 1.30, 3: 1.75, 4: 1.65, 5: 1.0}
-	var offsets_cap := {
-		1: Vector3(0.0, -0.80, 2.2),
-		2: Vector3(-1.2, -5.15, 2.8),
-		3: Vector3(0.0, -24.0, -1.6),
-		4: Vector3(0.0, -1.05, -2.8),
-		5: Vector3(0.0, -1.05, -0.6),
-	}
-	# Instanciar el escenario recortado del capítulo correspondiente
-	var glb := _instanciar_glb_centrado(
-		GLB_CAPS[cap],
-		c,
-		cap == 4 or cap == 3,
-		float(escalas_cap.get(cap, 1.0)),
-		offsets_cap.get(cap, Vector3.ZERO)
-	)
+	var esc_cap: Node3D = null
+	var ruta_esc := str(ESCENAS_CAPS.get(cap, ""))
+	if ResourceLoader.exists(ruta_esc):
+		var packed := load(ruta_esc) as PackedScene
+		if packed:
+			esc_cap = packed.instantiate() as Node3D
+			c.add_child(esc_cap)
+			_cap_nodos_editor[cap] = esc_cap
 
-	# Suelo de seguridad sepia bajo el nivel del suelo real + iluminación cálida del capítulo
+	# Suelo de seguridad sepia bajo el nivel del suelo real + props interactivos del capítulo
 	if cap == 1:
 		_suelo_cap1 = _caja(c, Vector3(14.0, 0.2, 14.0), Vector3(0, -0.45, 0), _mat_madera)
 		_tinta_cap1 = _caja(c, Vector3(13.6, 0.06, 13.6), Vector3(0, -0.52, 0), _mat_tinta)
-		_agregar_luz_sepia(c, Vector3(0, 3.2, 0), 1.8, 12.0)
-		_agregar_luz_sepia(c, Vector3(-3.2, 2.2, -3.2), 1.1, 8.0)
 	elif cap == 2:
 		_caja(c, Vector3(16.0, 0.2, 16.0), Vector3(0, -0.55, 0), _mat_madera)
 		_puerta_cap2 = Node3D.new()
@@ -180,15 +171,13 @@ func _construir_capitulo(cap: int):
 		c.add_child(_puerta_cap2)
 		_caja(_puerta_cap2, Vector3(1.4, 2.8, 0.16), Vector3(-0.7, 1.4, 0), _mat_oscuro)
 		_caja(_puerta_cap2, Vector3(0.14, 0.22, 0.24), Vector3(-1.15, 1.35, 0.06), _mat_crema)
-		_agregar_luz_sepia(c, Vector3(0, 3.2, 0), 1.7, 12.0)
-		_agregar_luz_sepia(c, Vector3(2.8, 2.0, -3.5), 1.0, 8.0)
 	elif cap == 3:
-		# En Cap 3 el mapa recortado (pozo/paredes) baja en bucle alrededor de la cabina del elevador
-		_pozo_cap3 = Node3D.new()
-		_pozo_cap3.name = "PozoElevadorLoop"
-		c.add_child(_pozo_cap3)
-		if glb:
-			glb.reparent(_pozo_cap3)
+		if esc_cap and esc_cap.get_node_or_null("PozoElevadorLoop") is Node3D:
+			_pozo_cap3 = esc_cap.get_node("PozoElevadorLoop") as Node3D
+		else:
+			_pozo_cap3 = Node3D.new()
+			_pozo_cap3.name = "PozoElevadorLoop"
+			c.add_child(_pozo_cap3)
 		for y_anillo in [-3.0, 0.0, 3.0, 6.0]:
 			_caja(_pozo_cap3, Vector3(11.0, 0.25, 0.30), Vector3(0, y_anillo, -5.4), _mat_madera)
 			_caja(_pozo_cap3, Vector3(11.0, 0.25, 0.30), Vector3(0, y_anillo, 5.4), _mat_madera)
@@ -207,9 +196,6 @@ func _construir_capitulo(cap: int):
 			_caja(_elevador_cabina_cap3, Vector3(0.07, 3.9, 0.07), Vector3(float(i) * 1.05, 1.95, -3.05), _mat_oscuro)
 			_caja(_elevador_cabina_cap3, Vector3(0.07, 3.9, 0.07), Vector3(-3.05, 1.95, float(i) * 1.05), _mat_oscuro)
 			_caja(_elevador_cabina_cap3, Vector3(0.07, 3.9, 0.07), Vector3(3.05, 1.95, float(i) * 1.05), _mat_oscuro)
-		_agregar_luz_sepia(c, Vector3(0, 3.5, 0), 2.4, 14.0)
-		_agregar_luz_sepia(c, Vector3(0, 2.8, -6.5), 3.2, 18.0)
-		_agregar_luz_sepia(c, Vector3(0, 2.8, 5.5), 2.2, 14.0)
 	elif cap == 4:
 		_caja(c, Vector3(16.0, 0.2, 16.0), Vector3(0, -0.55, 0), _mat_madera)
 		# 4 Palancas físicas de Bendy Land frente a la mesa
@@ -231,7 +217,6 @@ func _construir_capitulo(cap: int):
 		c.add_child(_carrito_cap4)
 		_caja(_carrito_cap4, Vector3(1.5, 0.80, 2.2), Vector3.ZERO, _mat_oscuro)
 		_caja(_carrito_cap4, Vector3(1.58, 0.16, 2.28), Vector3(0, 0.34, 0), _mat_crema)
-		_agregar_luz_sepia(c, Vector3(0, 3.6, 0), 2.2, 14.0)
 	elif cap == 5:
 		_caja(c, Vector3(18.0, 0.2, 18.0), Vector3(0, -0.55, 0), _mat_oscuro)
 		_beast_bendy_cap5 = Node3D.new()
@@ -240,8 +225,30 @@ func _construir_capitulo(cap: int):
 		_caja(_beast_bendy_cap5, Vector3(1.8, 2.5, 1.1), Vector3(0, 1.35, 0), _mat_tinta)
 		_caja(_beast_bendy_cap5, Vector3(1.0, 0.95, 0.95), Vector3(0, 2.9, 0.2), _mat_tinta)
 		_caja(_beast_bendy_cap5, Vector3(0.72, 0.22, 0.14), Vector3(0, 2.75, 0.68), _mat_crema)
-		_agregar_luz_sepia(c, Vector3(0, 3.8, 0), 2.0, 14.0)
-		_agregar_luz_sepia(c, Vector3(0, 2.5, -4.0), 1.4, 9.0)
+
+func obtener_asientos_capitulo(cap: int) -> Array[Dictionary]:
+	var res: Array[Dictionary] = []
+	var nodo_ed := _cap_nodos_editor.get(cap) as Node3D
+	if nodo_ed and nodo_ed.has_method("obtener_asientos"):
+		var markers: Array = nodo_ed.call("obtener_asientos")
+		for mk in markers:
+			if mk is Marker3D:
+				res.append({"pos": (mk as Marker3D).position, "rot_y": (mk as Marker3D).rotation.y})
+	return res
+
+func obtener_posicion_arma(cap: int) -> Vector3:
+	var nodo_ed := _cap_nodos_editor.get(cap) as Node3D
+	if nodo_ed and nodo_ed.has_method("obtener_posicion_arma"):
+		var mk = nodo_ed.call("obtener_posicion_arma")
+		if mk is Marker3D:
+			return (mk as Marker3D).position
+	return Vector3(0, 1.06, 0)
+
+func debe_mostrar_mesa(cap: int) -> bool:
+	var nodo_ed := _cap_nodos_editor.get(cap) as Node3D
+	if nodo_ed and "mostrar_mesa" in nodo_ed:
+		return bool(nodo_ed.get("mostrar_mesa"))
+	return cap != 5
 
 func _process(delta: float):
 	# Bucle continuo del pozo en Cap 3 simulando que el ascensor baja constantemente

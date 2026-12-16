@@ -137,18 +137,24 @@ func _colocar_jugadores():
 	_avatares.clear()
 	_posiciones_asientos.clear()
 
-	var sin_mesa := (_capitulo == 5)
+	var mostrar_mesa: bool = _estudio.debe_mostrar_mesa(_capitulo)
 	if is_instance_valid(_mesa):
-		_mesa.visible = not sin_mesa
+		_mesa.visible = mostrar_mesa
+	var pos_arma: Vector3 = _estudio.obtener_posicion_arma(_capitulo)
 	if is_instance_valid(_pivote_arma):
-		_pivote_arma.position = Vector3(0, 1.48 if sin_mesa else 1.06, 0)
+		_pivote_arma.position = pos_arma
 
-	var dist := 4.40 if sin_mesa else 1.72
-	var y_jug := 1.15 if sin_mesa else 0.80
+	var asientos: Array[Dictionary] = _estudio.obtener_asientos_capitulo(_capitulo)
 	for i in range(4):
-		var ang := (PI * 0.5) + (TAU / 4.0) * float(i)
-		var pos := Vector3(cos(ang) * dist, y_jug, sin(ang) * dist)
-		var rot_y := atan2(-pos.x, -pos.z)
+		var pos := Vector3.ZERO
+		var rot_y := 0.0
+		if i < asientos.size():
+			pos = asientos[i]["pos"]
+			rot_y = float(asientos[i]["rot_y"])
+		else:
+			var ang := (PI * 0.5) + (TAU / 4.0) * float(i)
+			pos = Vector3(cos(ang) * 1.72, 0.80, sin(ang) * 1.72)
+			rot_y = atan2(-pos.x, -pos.z)
 		_posiciones_asientos.append({"pos": pos, "rot_y": rot_y})
 
 		var av = ESCENA_CHIBI.instantiate()
@@ -171,9 +177,8 @@ func _construir_tablas_vidas_3d():
 	for n in get_children():
 		if n.name.begins_with("TablaVidas_"):
 			n.queue_free()
-	var sin_mesa := (_capitulo == 5)
-	var r_tabla := 3.45 if sin_mesa else 0.88
-	var y_tabla := 0.72 if sin_mesa else 0.995
+	var mostrar_mesa: bool = _estudio.debe_mostrar_mesa(_capitulo)
+	var pos_arma: Vector3 = _estudio.obtener_posicion_arma(_capitulo)
 	var mat_viva := StandardMaterial3D.new()
 	mat_viva.albedo_color = Color(0.95, 0.72, 0.20)
 	mat_viva.emission_enabled = true
@@ -182,11 +187,20 @@ func _construir_tablas_vidas_3d():
 	var mat_muerta := StandardMaterial3D.new()
 	mat_muerta.albedo_color = Color(0.14, 0.10, 0.08)
 	for i in range(4):
-		var ang := (PI * 0.5) + (TAU / 4.0) * float(i)
+		var p_asiento: Vector3 = _posiciones_asientos[i]["pos"] if i < _posiciones_asientos.size() else Vector3.ZERO
 		var cont := Node3D.new()
 		cont.name = "TablaVidas_%d" % i
-		cont.position = Vector3(cos(ang) * r_tabla, y_tabla, sin(ang) * r_tabla)
-		cont.rotation.y = atan2(-cont.position.x, -cont.position.z)
+		if mostrar_mesa:
+			var ang := (PI * 0.5) + (TAU / 4.0) * float(i)
+			cont.position = Vector3(cos(ang) * 0.88, 0.995, sin(ang) * 0.88)
+			cont.rotation.y = atan2(-cont.position.x, -cont.position.z)
+		else:
+			var dir_c: Vector3 = pos_arma - p_asiento
+			dir_c.y = 0.0
+			if dir_c.length() > 0.01:
+				dir_c = dir_c.normalized()
+			cont.position = p_asiento + dir_c * 0.85 + Vector3(0, -0.35, 0)
+			cont.rotation.y = atan2(dir_c.x, dir_c.z)
 		add_child(cont)
 		var base := MeshInstance3D.new()
 		var bm := BoxMesh.new()
