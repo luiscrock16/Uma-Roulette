@@ -124,7 +124,7 @@ func _construir_mesa():
 
 	_pivote_arma = Node3D.new()
 	_pivote_arma.position = Vector3(0, 1.06, 0)
-	_mesa.add_child(_pivote_arma)
+	add_child(_pivote_arma)
 	var esc = ESCOPETA_SCRIPT.new()
 	_pivote_arma.add_child(esc)
 
@@ -137,10 +137,17 @@ func _colocar_jugadores():
 	_avatares.clear()
 	_posiciones_asientos.clear()
 
-	var dist := 1.72
+	var sin_mesa := (_capitulo == 5)
+	if is_instance_valid(_mesa):
+		_mesa.visible = not sin_mesa
+	if is_instance_valid(_pivote_arma):
+		_pivote_arma.position = Vector3(0, 1.48 if sin_mesa else 1.06, 0)
+
+	var dist := 4.40 if sin_mesa else 1.72
+	var y_jug := 1.15 if sin_mesa else 0.80
 	for i in range(4):
 		var ang := (PI * 0.5) + (TAU / 4.0) * float(i)
-		var pos := Vector3(cos(ang) * dist, 0.80, sin(ang) * dist)
+		var pos := Vector3(cos(ang) * dist, y_jug, sin(ang) * dist)
 		var rot_y := atan2(-pos.x, -pos.z)
 		_posiciones_asientos.append({"pos": pos, "rot_y": rot_y})
 
@@ -161,9 +168,12 @@ func _colocar_jugadores():
 
 func _construir_tablas_vidas_3d():
 	_tablas_vidas.clear()
-	for n in _mesa.get_children():
+	for n in get_children():
 		if n.name.begins_with("TablaVidas_"):
 			n.queue_free()
+	var sin_mesa := (_capitulo == 5)
+	var r_tabla := 3.45 if sin_mesa else 0.88
+	var y_tabla := 0.72 if sin_mesa else 0.995
 	var mat_viva := StandardMaterial3D.new()
 	mat_viva.albedo_color = Color(0.95, 0.72, 0.20)
 	mat_viva.emission_enabled = true
@@ -175,9 +185,9 @@ func _construir_tablas_vidas_3d():
 		var ang := (PI * 0.5) + (TAU / 4.0) * float(i)
 		var cont := Node3D.new()
 		cont.name = "TablaVidas_%d" % i
-		cont.position = Vector3(cos(ang) * 0.88, 0.84, sin(ang) * 0.88)
+		cont.position = Vector3(cos(ang) * r_tabla, y_tabla, sin(ang) * r_tabla)
 		cont.rotation.y = atan2(-cont.position.x, -cont.position.z)
-		_mesa.add_child(cont)
+		add_child(cont)
 		var base := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.46, 0.035, 0.12)

@@ -83,7 +83,7 @@ func _caja(padre: Node3D, tam: Vector3, pos: Vector3, mat: Material, rot_deg: Ve
 	padre.add_child(mi)
 	return mi
 
-func _instanciar_glb_centrado(ruta: String, padre: Node3D, tintar_blancos_sepia: bool = false) -> Node3D:
+func _instanciar_glb_centrado(ruta: String, padre: Node3D, limpiar_emision_blanca: bool = false, escala: float = 1.0, offset: Vector3 = Vector3.ZERO) -> Node3D:
 	if not ResourceLoader.exists(ruta):
 		return null
 	var esc := load(ruta) as PackedScene
@@ -92,7 +92,7 @@ func _instanciar_glb_centrado(ruta: String, padre: Node3D, tintar_blancos_sepia:
 	var inst := esc.instantiate()
 	padre.add_child(inst)
 
-	# Calcular centro de bounding box de todas las mallas para centrar en (0, 0, 0) en la mesa
+	# Calcular centro de bounding box de todas las mallas para centrar en (0, 0, 0)
 	var mins := Vector3(1e9, 1e9, 1e9)
 	var maxs := Vector3(-1e9, -1e9, -1e9)
 	var hay := false
@@ -100,13 +100,17 @@ func _instanciar_glb_centrado(ruta: String, padre: Node3D, tintar_blancos_sepia:
 		var mi := m as MeshInstance3D
 		if not mi or not mi.mesh:
 			continue
-		if tintar_blancos_sepia:
+		if limpiar_emision_blanca:
 			for s in range(mi.mesh.get_surface_count()):
 				var mat := mi.get_active_material(s)
 				if mat is StandardMaterial3D:
 					var sm := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+					if sm.emission_enabled and sm.emission.r > 0.7 and sm.emission.g > 0.7 and sm.emission.b > 0.7:
+						sm.emission_enabled = false
 					if not sm.albedo_texture and sm.albedo_color.r > 0.75 and sm.albedo_color.g > 0.75:
 						sm.albedo_color = PAL_MADERA
+					elif not sm.albedo_texture and sm.albedo_color.r < 0.05 and sm.albedo_color.g < 0.05 and sm.albedo_color.b < 0.05:
+						sm.albedo_color = Color(0.24, 0.16, 0.08)
 					sm.roughness = 0.86
 					sm.metallic = 0.0
 					mi.set_surface_override_material(s, sm)
@@ -126,9 +130,10 @@ func _instanciar_glb_centrado(ruta: String, padre: Node3D, tintar_blancos_sepia:
 			mins.x = minf(mins.x, wc.x); mins.y = minf(mins.y, wc.y); mins.z = minf(mins.z, wc.z)
 			maxs.x = maxf(maxs.x, wc.x); maxs.y = maxf(maxs.y, wc.y); maxs.z = maxf(maxs.z, wc.z)
 			hay = true
+	inst.scale = Vector3(escala, escala, escala)
 	if hay:
 		var centro := (mins + maxs) * 0.5
-		inst.position = Vector3(-centro.x, -mins.y - 0.12, -centro.z)
+		inst.position = Vector3(-centro.x * escala, -mins.y * escala - 0.04, -centro.z * escala) + offset
 	return inst
 
 func _agregar_luz_sepia(padre: Node3D, pos: Vector3, energia: float, rango: float):
@@ -145,17 +150,31 @@ func _construir_capitulo(cap: int):
 	add_child(c)
 	_cap_containers[cap] = c
 
+	var escalas_cap := {1: 1.40, 2: 1.30, 3: 1.75, 4: 1.65, 5: 1.0}
+	var offsets_cap := {
+		1: Vector3(0.0, -0.80, 2.2),
+		2: Vector3(-1.2, -5.15, 2.8),
+		3: Vector3(0.0, -24.0, -1.6),
+		4: Vector3(0.0, -1.05, -2.8),
+		5: Vector3(0.0, -1.05, -0.6),
+	}
 	# Instanciar el escenario recortado del capítulo correspondiente
-	var glb := _instanciar_glb_centrado(GLB_CAPS[cap], c, cap == 4)
+	var glb := _instanciar_glb_centrado(
+		GLB_CAPS[cap],
+		c,
+		cap == 4 or cap == 3,
+		float(escalas_cap.get(cap, 1.0)),
+		offsets_cap.get(cap, Vector3.ZERO)
+	)
 
-	# Suelo de seguridad sepia bajo la mesa + iluminación cálida del capítulo
+	# Suelo de seguridad sepia bajo el nivel del suelo real + iluminación cálida del capítulo
 	if cap == 1:
-		_suelo_cap1 = _caja(c, Vector3(14.0, 0.2, 14.0), Vector3(0, -0.1, 0), _mat_madera)
-		_tinta_cap1 = _caja(c, Vector3(13.6, 0.06, 13.6), Vector3(0, -0.16, 0), _mat_tinta)
+		_suelo_cap1 = _caja(c, Vector3(14.0, 0.2, 14.0), Vector3(0, -0.45, 0), _mat_madera)
+		_tinta_cap1 = _caja(c, Vector3(13.6, 0.06, 13.6), Vector3(0, -0.52, 0), _mat_tinta)
 		_agregar_luz_sepia(c, Vector3(0, 3.2, 0), 1.8, 12.0)
 		_agregar_luz_sepia(c, Vector3(-3.2, 2.2, -3.2), 1.1, 8.0)
 	elif cap == 2:
-		_caja(c, Vector3(14.0, 0.2, 14.0), Vector3(0, -0.1, 0), _mat_madera)
+		_caja(c, Vector3(16.0, 0.2, 16.0), Vector3(0, -0.55, 0), _mat_madera)
 		_puerta_cap2 = Node3D.new()
 		_puerta_cap2.position = Vector3(1.0, 0.0, -5.2)
 		c.add_child(_puerta_cap2)
@@ -170,6 +189,11 @@ func _construir_capitulo(cap: int):
 		c.add_child(_pozo_cap3)
 		if glb:
 			glb.reparent(_pozo_cap3)
+		for y_anillo in [-3.0, 0.0, 3.0, 6.0]:
+			_caja(_pozo_cap3, Vector3(11.0, 0.25, 0.30), Vector3(0, y_anillo, -5.4), _mat_madera)
+			_caja(_pozo_cap3, Vector3(11.0, 0.25, 0.30), Vector3(0, y_anillo, 5.4), _mat_madera)
+			_caja(_pozo_cap3, Vector3(0.30, 0.25, 11.0), Vector3(-5.4, y_anillo, 0), _mat_madera)
+			_caja(_pozo_cap3, Vector3(0.30, 0.25, 11.0), Vector3(5.4, y_anillo, 0), _mat_madera)
 		# Cabina fija del elevador de Alice Angel alrededor de la mesa
 		_elevador_cabina_cap3 = Node3D.new()
 		_elevador_cabina_cap3.name = "CabinaElevador"
@@ -183,9 +207,11 @@ func _construir_capitulo(cap: int):
 			_caja(_elevador_cabina_cap3, Vector3(0.07, 3.9, 0.07), Vector3(float(i) * 1.05, 1.95, -3.05), _mat_oscuro)
 			_caja(_elevador_cabina_cap3, Vector3(0.07, 3.9, 0.07), Vector3(-3.05, 1.95, float(i) * 1.05), _mat_oscuro)
 			_caja(_elevador_cabina_cap3, Vector3(0.07, 3.9, 0.07), Vector3(3.05, 1.95, float(i) * 1.05), _mat_oscuro)
-		_agregar_luz_sepia(c, Vector3(0, 3.5, 0), 2.1, 11.0)
+		_agregar_luz_sepia(c, Vector3(0, 3.5, 0), 2.4, 14.0)
+		_agregar_luz_sepia(c, Vector3(0, 2.8, -6.5), 3.2, 18.0)
+		_agregar_luz_sepia(c, Vector3(0, 2.8, 5.5), 2.2, 14.0)
 	elif cap == 4:
-		_caja(c, Vector3(16.0, 0.2, 16.0), Vector3(0, -0.1, 0), _mat_madera)
+		_caja(c, Vector3(16.0, 0.2, 16.0), Vector3(0, -0.55, 0), _mat_madera)
 		# 4 Palancas físicas de Bendy Land frente a la mesa
 		_palancas_cap4.clear()
 		for i in range(4):
@@ -207,7 +233,7 @@ func _construir_capitulo(cap: int):
 		_caja(_carrito_cap4, Vector3(1.58, 0.16, 2.28), Vector3(0, 0.34, 0), _mat_crema)
 		_agregar_luz_sepia(c, Vector3(0, 3.6, 0), 2.2, 14.0)
 	elif cap == 5:
-		_caja(c, Vector3(18.0, 0.2, 18.0), Vector3(0, -0.1, 0), _mat_oscuro)
+		_caja(c, Vector3(18.0, 0.2, 18.0), Vector3(0, -0.55, 0), _mat_oscuro)
 		_beast_bendy_cap5 = Node3D.new()
 		_beast_bendy_cap5.position = Vector3(0, 0.0, -4.8)
 		c.add_child(_beast_bendy_cap5)
