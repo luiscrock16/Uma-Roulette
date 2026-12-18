@@ -176,10 +176,11 @@ func _construir_capitulo(cap: int):
 		mat_tinta_anim.set_shader_parameter("frecuencia_ola", 2.0)
 		mat_tinta_anim.set_shader_parameter("escala_ruido", 1.8)
 
-		var mat_ola_pasillo := mat_tinta_anim.duplicate() as ShaderMaterial
-		mat_ola_pasillo.set_shader_parameter("desplazamiento_vertice", 0.22)
-		mat_ola_pasillo.set_shader_parameter("frecuencia_ola", 2.6)
-		mat_ola_pasillo.set_shader_parameter("velocidad_flujo_agua", 1.6)
+		var mat_ola_base := mat_tinta_anim.duplicate() as ShaderMaterial
+		mat_ola_base.set_shader_parameter("desplazamiento_vertice", 0.32)
+		mat_ola_base.set_shader_parameter("frecuencia_ola", 2.4)
+		mat_ola_base.set_shader_parameter("velocidad_flujo_agua", 1.7)
+		mat_ola_base.set_shader_parameter("es_ola_corrediza", true)
 
 		_tinta_cap1 = MeshInstance3D.new()
 		var pm_t := PlaneMesh.new()
@@ -204,23 +205,25 @@ func _construir_capitulo(cap: int):
 					(ch as Node3D).visible = false
 					wps.append((ch as Node3D).global_position)
 			wps.append(_p1_centro)
-			var tam_box := Vector3(4.5, 1.25, 6.0)
+			var tam_box := Vector3(4.8, 1.35, 5.4)
 			if ref_t.mesh is BoxMesh:
 				var bs := (ref_t.mesh as BoxMesh).size
-				tam_box = Vector3(bs.x, 1.25, bs.z)
+				tam_box = Vector3(clampf(bs.x, 4.0, 6.8), 1.35, clampf(bs.z, 4.2, 6.5))
+			var mat_ola_propia := mat_ola_base.duplicate() as ShaderMaterial
+			mat_ola_propia.set_shader_parameter("tam_ola", tam_box)
 			var ola := MeshInstance3D.new()
 			var bm_o := BoxMesh.new()
 			bm_o.size = tam_box
-			bm_o.subdivide_width = 18
-			bm_o.subdivide_height = 8
-			bm_o.subdivide_depth = 18
+			bm_o.subdivide_width = 24
+			bm_o.subdivide_height = 12
+			bm_o.subdivide_depth = 24
 			ola.mesh = bm_o
 			ola.position = ref_t.global_position + Vector3(0, -1.5, 0)
-			ola.material_override = mat_ola_pasillo
+			ola.material_override = mat_ola_propia
 			ola.visible = false
 			c.add_child(ola)
 
-			# Segmentos de estela detrás de la ola para que no quede el pasillo vacío al avanzar
+			# Segmentos de estela detrás de la ola al mismo nivel del mar de tinta
 			var estelas: Array[MeshInstance3D] = []
 			var pts_ruta: Array[Vector3] = [ref_t.global_position]
 			pts_ruta.append_array(wps)
@@ -232,11 +235,11 @@ func _construir_capitulo(cap: int):
 				var seg_len := maxf(2.0, seg_v.length() + 3.5)
 				var est := MeshInstance3D.new()
 				var bm_e := BoxMesh.new()
-				bm_e.size = Vector3(maxf(tam_box.x, 5.2), 0.55, seg_len)
-				bm_e.subdivide_width = 10
-				bm_e.subdivide_depth = 12
+				bm_e.size = Vector3(maxf(tam_box.x, 5.2), 1.05, seg_len)
+				bm_e.subdivide_width = 12
+				bm_e.subdivide_depth = 14
 				est.mesh = bm_e
-				est.position = (p_a + p_b) * 0.5 + Vector3(0, -0.35, 0)
+				est.position = Vector3((p_a.x + p_b.x) * 0.5, _p1_centro.y + 0.35, (p_a.z + p_b.z) * 0.5)
 				if seg_v.length() > 0.05:
 					est.rotation.y = atan2(seg_v.x, seg_v.z)
 				est.material_override = mat_tinta_anim
@@ -405,6 +408,7 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 
 	# 1. Leve temblor y llegada de las olas de tinta por los pasillos siguiendo Tinta..Tinta4
 	var dur_ruta := 2.6
+	var y_ola_fija := _p1_centro.y + 0.45
 	var tw_llegada := create_tween().set_parallel(true)
 	for d_ola in _olas_tinta_cap1:
 		var ola: MeshInstance3D = d_ola.get("nodo") as MeshInstance3D
@@ -413,32 +417,41 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 		var ini: Vector3 = d_ola.get("inicio", _p1_centro)
 		var wps: Array = d_ola.get("waypoints", [])
 		var estelas: Array = d_ola.get("estelas", [])
-		ola.position = ini + Vector3(0, -0.05, 0)
+		ola.position = Vector3(ini.x, y_ola_fija, ini.z)
 		ola.visible = true
 		if not wps.is_empty():
+			var first_dir := (wps[0] as Vector3) - ini
+			if Vector2(first_dir.x, first_dir.z).length() > 0.05:
+				ola.rotation.y = atan2(first_dir.x, first_dir.z)
 			var tw_path := create_tween()
 			var paso_t := dur_ruta / float(wps.size())
+			var prev_p := Vector3(ini.x, y_ola_fija, ini.z)
 			for idx_w in range(wps.size()):
 				var wp := wps[idx_w] as Vector3
-				var destino_wp: Vector3 = wp + Vector3(0, -0.05, 0)
+				var destino_wp := Vector3(wp.x, y_ola_fija, wp.z)
+				var d_seg := destino_wp - prev_p
+				if Vector2(d_seg.x, d_seg.z).length() > 0.05:
+					var yaw_seg := atan2(d_seg.x, d_seg.z)
+					tw_path.tween_callback(func(): ola.rotation.y = yaw_seg)
 				tw_path.tween_property(ola, "position", destino_wp, paso_t).set_trans(Tween.TRANS_SINE)
 				if idx_w < estelas.size() and is_instance_valid(estelas[idx_w]):
 					var est_seg := estelas[idx_w] as Node3D
 					tw_path.tween_callback(func(): est_seg.visible = true)
+				prev_p = destino_wp
 	tw_llegada.tween_method(func(_t: float):
 		camara.position = pos_cam_orig + Vector3(randf_range(-0.022, 0.022), randf_range(-0.022, 0.022), 0.0)
 	, 0.0, 1.0, dur_ruta)
 	await tw_llegada.finished
 
-	# 2. Al terminar el recorrido por los pasillos, inundar el resto del escenario + pausa
+	# 2. Al terminar el recorrido por los pasillos, la tinta mantiene la altura y cubre todo el escenario + pausa
 	if is_instance_valid(_tinta_cap1):
-		_tinta_cap1.position = _p1_centro + Vector3(0, -0.55, 0)
+		_tinta_cap1.position = Vector3(_p1_centro.x, _p1_centro.y + 0.35, _p1_centro.z)
 		_tinta_cap1.visible = true
 		var tw_inunda := create_tween().set_parallel(true)
-		tw_inunda.tween_property(_tinta_cap1, "position:y", _p1_centro.y + 0.14, 1.1).set_trans(Tween.TRANS_SINE)
+		tw_inunda.tween_property(_tinta_cap1, "position:y", _p1_centro.y + 0.92, 1.0).set_trans(Tween.TRANS_SINE)
 		tw_inunda.tween_method(func(_t: float):
 			camara.position = pos_cam_orig + Vector3(randf_range(-0.025, 0.025), randf_range(-0.025, 0.025), 0.0)
-		, 0.0, 1.0, 1.1)
+		, 0.0, 1.0, 1.0)
 		await tw_inunda.finished
 
 	var tw_pausa := create_tween()
@@ -447,9 +460,7 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 	, 0.0, 1.0, 1.3)
 	await tw_pausa.finished
 
-	# 3. Caída dentro del volumen de tinta + niebla negra espesa para inmersión sin ver el vacío
-	if is_instance_valid(_pozo_inmersion_cap1):
-		_pozo_inmersion_cap1.visible = true
+	# 3. Cámara se queda DENTRO de la tinta (sin atravesar el suelo del mapa) y se oscurece lo que se ve
 	var fog_col_orig := Color(0.10, 0.07, 0.04)
 	var fog_beg_orig := 5.0
 	var fog_end_orig := 16.0
@@ -457,28 +468,23 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 		fog_col_orig = world_env.environment.fog_light_color
 		fog_beg_orig = world_env.environment.fog_depth_begin
 		fog_end_orig = world_env.environment.fog_depth_end
-		world_env.environment.fog_light_color = Color(0.01, 0.008, 0.01)
-		world_env.environment.fog_depth_begin = 0.20
-		world_env.environment.fog_depth_end = 2.60
+		world_env.environment.fog_light_color = Color(0.008, 0.006, 0.008)
+		world_env.environment.fog_depth_begin = 0.05
+		world_env.environment.fog_depth_end = 2.00
 
 	var tw_fall := create_tween().set_parallel(true)
-	if is_instance_valid(_suelo_cap1):
-		tw_fall.tween_property(_suelo_cap1, "position:y", _p1_centro.y - 8.5, 2.0).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-		tw_fall.tween_property(_suelo_cap1, "rotation:x", 0.32, 2.0)
-	if is_instance_valid(mesa):
-		tw_fall.tween_property(mesa, "position:y", mesa.position.y - 8.0, 2.0).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-	for av in avatares:
-		if is_instance_valid(av):
-			tw_fall.tween_property(av, "position:y", av.position.y - 8.0, 2.0).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	if is_instance_valid(_tinta_cap1):
+		tw_fall.tween_property(_tinta_cap1, "position:y", pos_cam_orig.y + 0.75, 1.6).set_trans(Tween.TRANS_SINE)
 	if tinta_overlay:
-		tw_fall.tween_property(tinta_overlay, "color:a", 0.74, 0.65)
+		tw_fall.tween_property(tinta_overlay, "color:a", 0.86, 1.2)
 
+	var y_sumergida := maxf(_p1_centro.y + 0.75, pos_cam_orig.y - 0.55)
 	tw_fall.tween_method(func(t: float):
-		var shake := Vector3(randf_range(-0.07, 0.07), randf_range(-0.07, 0.07), 0.0)
-		camara.position = pos_cam_orig + Vector3(0, lerpf(0.0, -7.2, t * t), 0) + shake
-		camara.rotation = Vector3(lerpf(rot_cam_orig.x, 1.20, t), rot_cam_orig.y, 0.0)
-	, 0.0, 1.0, 2.0)
-	tw_fall.tween_property(fade_rect, "color:a", 1.0, 0.95).set_delay(1.15)
+		var shake := Vector3(randf_range(-0.04, 0.04), randf_range(-0.04, 0.04), 0.0)
+		camara.position = Vector3(pos_cam_orig.x, lerpf(pos_cam_orig.y, y_sumergida, t), pos_cam_orig.z) + shake
+		camara.rotation = Vector3(lerpf(rot_cam_orig.x, 0.35, t), rot_cam_orig.y, 0.0)
+	, 0.0, 1.0, 1.8)
+	tw_fall.tween_property(fade_rect, "color:a", 1.0, 0.90).set_delay(1.15)
 	await tw_fall.finished
 
 	if world_env and world_env.environment:
