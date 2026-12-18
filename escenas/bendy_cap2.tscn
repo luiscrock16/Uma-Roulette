@@ -10,9 +10,34 @@
 [ext_resource type="PackedScene" uid="uid://dr8coakfkxd5q" path="res://assets/modelos/bendy/props_cap2/silla_bendy.glb" id="8_silla"]
 [ext_resource type="PackedScene" uid="uid://5u78184uugyq" path="res://assets/modelos/bendy/props_cap2/atril_bendy.glb" id="9_atril"]
 [ext_resource type="PackedScene" uid="uid://h6ylbk0mq41l" path="res://assets/modelos/bendy/props_cap2/bongos_bendy.glb" id="10_bongos"]
+[ext_resource type="Shader" path="res://shaders/haz_luz_bendy.gdshader" id="11_shader_haz"]
+[ext_resource type="ArrayMesh" path="res://assets/modelos/bendy/props_cap2/haz_proyector_mesh.tres" id="12_mesh_proj"]
+[ext_resource type="ArrayMesh" path="res://assets/modelos/bendy/props_cap2/haz_cono_centro_mesh.tres" id="13_mesh_cono"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_mesa"]
 size = Vector3(2.45, 0.14, 2.45)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_haz_proj"]
+render_priority = 1
+shader = ExtResource("11_shader_haz")
+shader_parameter/color_haz = Color(1, 0.83, 0.46, 1)
+shader_parameter/opacidad = 0.2
+shader_parameter/velocidad_polvo = 0.08
+shader_parameter/parpadeo_proyector = 0.08
+shader_parameter/suavidad_borde = 0.85
+shader_parameter/desvanecer_final = 0.45
+shader_parameter/usar_borde_u = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_haz_cono"]
+render_priority = 1
+shader = ExtResource("11_shader_haz")
+shader_parameter/color_haz = Color(1, 0.8, 0.42, 1)
+shader_parameter/opacidad = 0.19
+shader_parameter/velocidad_polvo = 0.04
+shader_parameter/parpadeo_proyector = 0.02
+shader_parameter/suavidad_borde = 1.35
+shader_parameter/desvanecer_final = 0.78
+shader_parameter/usar_borde_u = false
 
 [node name="BendyCap2" type="Node3D" unique_id=1907205952]
 script = ExtResource("1_cap")
@@ -21,31 +46,40 @@ numero_capitulo = 2
 [node name="EscenarioGLB" parent="." unique_id=210729863 instance=ExtResource("2_glb")]
 
 [node name="LuzSepia1" type="OmniLight3D" parent="." unique_id=1125531256]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.06, 0.35, -20.62)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.06, 0.2, -20.62)
 light_color = Color(1, 0.72, 0.34, 1)
-light_energy = 1.35
-omni_range = 15.0
+light_energy = 0.55
+omni_range = 8.0
 
-[node name="LuzPantalla" type="SpotLight3D" parent="." unique_id=1125531257]
-transform = Transform3D(1, 0, 0, 0, 0.951057, 0.309017, 0, -0.309017, 0.951057, -103.03, 0.95, -10.35)
-light_color = Color(1, 0.79, 0.4, 1)
-light_energy = 6.5
+[node name="LuzProyector" type="SpotLight3D" parent="." unique_id=1125531257]
+transform = Transform3D(-1, 0, 0, 0, 0.99498, 0.100072, 0, 0.100072, -0.99498, -103.032, 1.5, -16.8)
+light_color = Color(1, 0.82, 0.46, 1)
+light_energy = 3.2
+shadow_enabled = false
+spot_range = 10.5
+spot_angle = 19.0
+spot_angle_attenuation = 1.5
+
+[node name="HazProyector" type="MeshInstance3D" parent="." unique_id=1125531260]
+transform = Transform3D(-1, 0, 0, 0, 0.995611, 0.09359, 0, 0.09359, -0.995611, -103.032, 2.15, -24.2)
+cast_shadow = 0
+mesh = ExtResource("12_mesh_proj")
+surface_material_override/0 = SubResource("ShaderMaterial_haz_proj")
+
+[node name="LuzConoCentro" type="SpotLight3D" parent="." unique_id=1125531258]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -103.03, 2.95, -13.45)
+light_color = Color(1, 0.8, 0.42, 1)
+light_energy = 11.0
 shadow_enabled = true
-spot_range = 18.0
-spot_angle = 52.0
-spot_angle_attenuation = 0.8
+spot_range = 8.5
+spot_angle = 27.5
+spot_angle_attenuation = 1.0
 
-[node name="LuzPantallaGlow" type="OmniLight3D" parent="." unique_id=1125531258]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.03, 1, -10.55)
-light_color = Color(1, 0.76, 0.35, 1)
-light_energy = 1.6
-omni_range = 7.5
-
-[node name="LuzEscenarioAmbiente" type="OmniLight3D" parent="." unique_id=1125531259]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.03, 2.2, -14.2)
-light_color = Color(0.95, 0.68, 0.32, 1)
-light_energy = 0.45
-omni_range = 10.0
+[node name="HazConoCentro" type="MeshInstance3D" parent="." unique_id=1125531261]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -103.03, 2.95, -13.45)
+cast_shadow = 0
+mesh = ExtResource("13_mesh_cono")
+surface_material_override/0 = SubResource("ShaderMaterial_haz_cono")
 
 [node name="DecoracionMusical" type="Node3D" parent="." unique_id=1800000000]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.032, -3.048, -13.6)

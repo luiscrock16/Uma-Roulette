@@ -155,6 +155,7 @@ func _colocar_jugadores():
 		_pivote_arma.position = pos_arma
 	if is_instance_valid(_luz_mesa):
 		_luz_mesa.position = pos_arma + Vector3(0, 1.45, 0)
+	_actualizar_iluminacion_capitulo(_capitulo)
 
 	var asientos: Array[Dictionary] = _estudio.obtener_asientos_capitulo(_capitulo)
 	for i in range(4):
@@ -184,6 +185,17 @@ func _colocar_jugadores():
 
 	_construir_tablas_vidas_3d()
 	_colocar_camara_asiento_0()
+
+func _actualizar_iluminacion_capitulo(cap: int):
+	var es_cap2 := (cap == 2)
+	if is_instance_valid(_world_env) and _world_env.environment:
+		_world_env.environment.ambient_light_energy = 0.16 if es_cap2 else 0.58
+		_world_env.environment.fog_depth_begin = 6.0 if es_cap2 else 5.0
+		_world_env.environment.fog_depth_end = 24.0 if es_cap2 else 16.0
+	if is_instance_valid(_dir_light):
+		_dir_light.light_energy = 0.12 if es_cap2 else 0.75
+	if is_instance_valid(_luz_mesa):
+		_luz_mesa.light_energy = 0.80 if es_cap2 else 1.45
 
 func _construir_tablas_vidas_3d():
 	_tablas_vidas.clear()
