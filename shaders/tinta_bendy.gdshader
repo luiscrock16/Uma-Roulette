@@ -1,10 +1,10 @@
 shader_type spatial;
-render_mode cull_disabled, specular_schlick_ggx;
+render_mode cull_back, specular_schlick_ggx;
 
-// Shader de Tinta + Agua sin grietas (deformación continua por posición) y con cresta espumosa en olas
-uniform vec4 color_tinta : source_color = vec4(0.014, 0.011, 0.013, 1.0);
-uniform vec4 color_espuma_tinta : source_color = vec4(0.36, 0.24, 0.10, 1.0);
-uniform vec4 color_brillo_borde : source_color = vec4(0.48, 0.32, 0.12, 1.0);
+// Shader de Tinta + Agua negro brillante con motas sepia sutiles (sin cara inferior hueca)
+uniform vec4 color_tinta : source_color = vec4(0.010, 0.008, 0.010, 1.0);
+uniform vec4 color_espuma_tinta : source_color = vec4(0.16, 0.11, 0.045, 1.0);
+uniform vec4 color_brillo_borde : source_color = vec4(0.32, 0.21, 0.08, 1.0);
 uniform float rugosidad : hint_range(0.0, 0.6) = 0.025;
 uniform float especular : hint_range(0.0, 1.0) = 0.95;
 uniform float metalico : hint_range(0.0, 1.0) = 0.16;
@@ -124,20 +124,20 @@ void fragment() {
 	vec3 n_pert = normalize(n_world - grad_tang * fuerza_bump);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_pert, 0.0)).xyz);
 
-	// Trozos/partículas y espuma en la cresta para distinguir claramente las olas
-	float motas = musgrave_fbm(v_world_pos * (escala_ruido * 2.5) + direccion_ola_1 * TIME * 1.6);
-	float cresta = es_ola_corrediza ? smoothstep(0.45, 0.95, v_altura_rel) : 0.15;
-	float vetas = smoothstep(0.50, 0.76, h0 * 0.55 + motas * 0.5 + cresta * 0.25);
-	float particulas = smoothstep(0.70, 0.86, motas + cresta * 0.12);
+	// Trozos/partículas y vetas sutiles sin aclarar demasiado toda la tinta
+	float motas = musgrave_fbm(v_world_pos * (escala_ruido * 2.8) + direccion_ola_1 * TIME * 1.6);
+	float cresta = es_ola_corrediza ? smoothstep(0.55, 0.96, v_altura_rel) : 0.08;
+	float vetas = smoothstep(0.58, 0.82, h0 * 0.55 + motas * 0.45 + cresta * 0.18);
+	float particulas = smoothstep(0.75, 0.90, motas + cresta * 0.10);
 
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	vec3 base_col = mix(color_tinta.rgb, color_espuma_tinta.rgb, vetas * 0.65 + particulas * 0.50);
-	ALBEDO = mix(base_col, color_brillo_borde.rgb * 0.72, fresnel * intensidad_rim * 0.60);
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.4);
+	vec3 base_col = mix(color_tinta.rgb, color_espuma_tinta.rgb, vetas * 0.24 + particulas * 0.35);
+	ALBEDO = mix(base_col, color_brillo_borde.rgb * 0.45, fresnel * intensidad_rim * 0.30);
 
-	ROUGHNESS = clamp(rugosidad + (1.0 - h0) * 0.03, 0.01, 1.0);
+	ROUGHNESS = clamp(rugosidad + (1.0 - h0) * 0.025, 0.01, 1.0);
 	SPECULAR = especular;
 	METALLIC = metalico;
 	CLEARCOAT = 0.88;
 	CLEARCOAT_ROUGHNESS = 0.03;
-	EMISSION = color_brillo_borde.rgb * (fresnel * intensidad_rim * 0.25 + particulas * 0.14 + cresta * 0.08);
+	EMISSION = color_brillo_borde.rgb * (fresnel * intensidad_rim * 0.14 + particulas * 0.09);
 }

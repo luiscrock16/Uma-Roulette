@@ -205,10 +205,10 @@ func _construir_capitulo(cap: int):
 					(ch as Node3D).visible = false
 					wps.append((ch as Node3D).global_position)
 			wps.append(_p1_centro)
-			var tam_box := Vector3(4.8, 1.35, 5.4)
+			var tam_box := Vector3(4.8, 0.82, 5.4)
 			if ref_t.mesh is BoxMesh:
 				var bs := (ref_t.mesh as BoxMesh).size
-				tam_box = Vector3(clampf(bs.x, 4.0, 6.8), 1.35, clampf(bs.z, 4.2, 6.5))
+				tam_box = Vector3(clampf(bs.x, 4.0, 6.8), 0.82, clampf(bs.z, 4.2, 6.5))
 			var mat_ola_propia := mat_ola_base.duplicate() as ShaderMaterial
 			mat_ola_propia.set_shader_parameter("tam_ola", tam_box)
 			var ola := MeshInstance3D.new()
@@ -235,11 +235,11 @@ func _construir_capitulo(cap: int):
 				var seg_len := maxf(2.0, seg_v.length() + 3.5)
 				var est := MeshInstance3D.new()
 				var bm_e := BoxMesh.new()
-				bm_e.size = Vector3(maxf(tam_box.x, 5.2), 1.05, seg_len)
+				bm_e.size = Vector3(maxf(tam_box.x, 5.2), 0.65, seg_len)
 				bm_e.subdivide_width = 12
 				bm_e.subdivide_depth = 14
 				est.mesh = bm_e
-				est.position = Vector3((p_a.x + p_b.x) * 0.5, _p1_centro.y + 0.35, (p_a.z + p_b.z) * 0.5)
+				est.position = Vector3((p_a.x + p_b.x) * 0.5, _p1_centro.y + 0.25, (p_a.z + p_b.z) * 0.5)
 				if seg_v.length() > 0.05:
 					est.rotation.y = atan2(seg_v.x, seg_v.z)
 				est.material_override = mat_tinta_anim
@@ -408,7 +408,7 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 
 	# 1. Leve temblor y llegada de las olas de tinta por los pasillos siguiendo Tinta..Tinta4
 	var dur_ruta := 2.6
-	var y_ola_fija := _p1_centro.y + 0.45
+	var y_ola_fija := _p1_centro.y + 0.22
 	var tw_llegada := create_tween().set_parallel(true)
 	for d_ola in _olas_tinta_cap1:
 		var ola: MeshInstance3D = d_ola.get("nodo") as MeshInstance3D
@@ -443,12 +443,16 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 	, 0.0, 1.0, dur_ruta)
 	await tw_llegada.finished
 
-	# 2. Al terminar el recorrido por los pasillos, la tinta mantiene la altura y cubre todo el escenario + pausa
+	# 2. Al terminar el recorrido por los pasillos, la tinta mantiene la altura (barriga de los personajes) + pausa
 	if is_instance_valid(_tinta_cap1):
-		_tinta_cap1.position = Vector3(_p1_centro.x, _p1_centro.y + 0.35, _p1_centro.z)
+		_tinta_cap1.position = Vector3(_p1_centro.x, _p1_centro.y + 0.38, _p1_centro.z)
 		_tinta_cap1.visible = true
 		var tw_inunda := create_tween().set_parallel(true)
-		tw_inunda.tween_property(_tinta_cap1, "position:y", _p1_centro.y + 0.92, 1.0).set_trans(Tween.TRANS_SINE)
+		tw_inunda.tween_property(_tinta_cap1, "position:y", _p1_centro.y + 0.64, 1.0).set_trans(Tween.TRANS_SINE)
+		for d_ola in _olas_tinta_cap1:
+			var ola: MeshInstance3D = d_ola.get("nodo") as MeshInstance3D
+			if is_instance_valid(ola):
+				tw_inunda.tween_property(ola, "position:y", _p1_centro.y + 0.05, 1.0).set_trans(Tween.TRANS_SINE)
 		tw_inunda.tween_method(func(_t: float):
 			camara.position = pos_cam_orig + Vector3(randf_range(-0.025, 0.025), randf_range(-0.025, 0.025), 0.0)
 		, 0.0, 1.0, 1.0)
@@ -460,7 +464,7 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 	, 0.0, 1.0, 1.3)
 	await tw_pausa.finished
 
-	# 3. Cámara se queda DENTRO de la tinta (sin atravesar el suelo del mapa) y se oscurece lo que se ve
+	# 3. Cámara y personajes se hunden dentro de la tinta (sin que los personajes tapen la cámara y sin ver hueco arriba)
 	var fog_col_orig := Color(0.10, 0.07, 0.04)
 	var fog_beg_orig := 5.0
 	var fog_end_orig := 16.0
@@ -469,22 +473,23 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 		fog_beg_orig = world_env.environment.fog_depth_begin
 		fog_end_orig = world_env.environment.fog_depth_end
 		world_env.environment.fog_light_color = Color(0.008, 0.006, 0.008)
-		world_env.environment.fog_depth_begin = 0.05
-		world_env.environment.fog_depth_end = 2.00
+		world_env.environment.fog_depth_begin = 0.0
+		world_env.environment.fog_depth_end = 1.25
 
 	var tw_fall := create_tween().set_parallel(true)
-	if is_instance_valid(_tinta_cap1):
-		tw_fall.tween_property(_tinta_cap1, "position:y", pos_cam_orig.y + 0.75, 1.6).set_trans(Tween.TRANS_SINE)
+	for av in avatares:
+		if is_instance_valid(av):
+			tw_fall.tween_property(av, "position:y", av.position.y - 0.65, 1.6).set_trans(Tween.TRANS_SINE)
 	if tinta_overlay:
-		tw_fall.tween_property(tinta_overlay, "color:a", 0.86, 1.2)
+		tw_fall.tween_property(tinta_overlay, "color:a", 0.88, 1.15)
 
-	var y_sumergida := maxf(_p1_centro.y + 0.75, pos_cam_orig.y - 0.55)
+	var y_sumergida := _p1_centro.y + 0.48
 	tw_fall.tween_method(func(t: float):
-		var shake := Vector3(randf_range(-0.04, 0.04), randf_range(-0.04, 0.04), 0.0)
+		var shake := Vector3(randf_range(-0.035, 0.035), randf_range(-0.035, 0.035), 0.0)
 		camara.position = Vector3(pos_cam_orig.x, lerpf(pos_cam_orig.y, y_sumergida, t), pos_cam_orig.z) + shake
-		camara.rotation = Vector3(lerpf(rot_cam_orig.x, 0.35, t), rot_cam_orig.y, 0.0)
-	, 0.0, 1.0, 1.8)
-	tw_fall.tween_property(fade_rect, "color:a", 1.0, 0.90).set_delay(1.15)
+		camara.rotation = Vector3(lerpf(rot_cam_orig.x, 0.15, t), rot_cam_orig.y, 0.0)
+	, 0.0, 1.0, 1.7)
+	tw_fall.tween_property(fade_rect, "color:a", 1.0, 0.85).set_delay(1.05)
 	await tw_fall.finished
 
 	if world_env and world_env.environment:
