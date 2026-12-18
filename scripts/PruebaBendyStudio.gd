@@ -9,6 +9,9 @@ const TOMMY_GUN_GLB = preload("res://assets/models/batim_tommy_gun.glb")
 const ESTUDIO_SCRIPT = preload("res://scripts/BendyEstudio3D.gd")
 const SHADER_CHIBI_TINTA = preload("res://shaders/uma_chibi_tinta_parcial.gdshader")
 const SHADER_TINTA = preload("res://shaders/tinta_bendy.gdshader")
+const INST_HELPER = preload("res://scripts/BendyInstrumentosHelper.gd")
+
+const TURNOS_MINIJUEGO_CAP2 := 3
 
 const SFX_CARGADO = "res://assets/sfx/disparo_cargado.ogg"
 const SFX_VACIO = "res://assets/sfx/disparo_vacio.ogg"
@@ -32,6 +35,10 @@ var _posiciones_asientos: Array[Dictionary] = []
 var _asientos_base: Array[Vector3] = []
 var _tablas_nodos: Array[Node3D] = []
 var _rot_mesa_acumulada: float = 0.0
+var _hojita_atril: MeshInstance3D = null
+var _audio_melodia_exito: AudioStreamWAV = null
+var _audio_golpe_piano: AudioStreamWAV = null
+var _iconos_instrumentos: Dictionary = {}
 
 var _capitulo: int = 1
 var _vidas: Array[int] = [6, 6, 6, 6]
@@ -40,6 +47,8 @@ var _balas: Array[bool] = []
 var _turno_actual: int = 0
 var _multiplicador_dano: int = 1
 var _danos_cap1: int = 0
+var _turnos_cap2: int = 0
+var _forzar_escenario_cap2: bool = false
 var _palancas_cap4: int = 0
 var _fallos_bendy_cap5: int = 0
 var _esperando: bool = false
@@ -60,6 +69,8 @@ var _hb_objetos: HBoxContainer = null
 var _hb_acciones: HBoxContainer = null
 var _botones_rival: Array[Button] = []
 var _modal_container: PanelContainer = null
+var _panel_instrumentos: PanelContainer = null
+var _btn_test_escenario: Button = null
 
 func _ready():
 	randomize()
@@ -389,7 +400,7 @@ func _rotar_mesa_cap2():
 				_yaw_base = ry + PI
 				_yaw_offset = 0.0
 				_camara.rotation = Vector3(-0.16, _yaw_base, 0.0)
-	, 0.0, 1.0, 0.68)
+	, 0.0, 1.0, 1.40)
 	await tw.finished
 
 func _construir_hud():
@@ -435,15 +446,25 @@ func _construir_hud():
 	top.add_child(_lbl_estado)
 
 	# Selector rápido de capítulos (pruebas)
+	var vb_jump := VBoxContainer.new()
+	vb_jump.position = Vector2(12, 12)
+	_hud.add_child(vb_jump)
 	var hb_jump := HBoxContainer.new()
-	hb_jump.position = Vector2(12, 12)
-	_hud.add_child(hb_jump)
+	vb_jump.add_child(hb_jump)
 	for c in range(1, 6):
 		var b := Button.new()
 		b.text = "Cap %d" % c
 		var cap_id := c
 		b.pressed.connect(func(): _saltar_a_capitulo(cap_id))
 		hb_jump.add_child(b)
+	_btn_test_escenario = Button.new()
+	_btn_test_escenario.text = "Probar Escenario"
+	_btn_test_escenario.visible = false
+	_btn_test_escenario.pressed.connect(func():
+		if _capitulo == 2 and not _esperando and not _partida_terminada:
+			_ejecutar_minijuego_instrumentos_cap2(_turno_actual)
+	)
+	vb_jump.add_child(_btn_test_escenario)
 
 	# Barra de objetos y acciones abajo
 	var bot := VBoxContainer.new()
@@ -492,6 +513,14 @@ func _construir_hud():
 	_modal_container.visible = false
 	_hud.add_child(_modal_container)
 
+	_panel_instrumentos = PanelContainer.new()
+	_panel_instrumentos.anchor_left = 0.22
+	_panel_instrumentos.anchor_right = 0.78
+	_panel_instrumentos.anchor_top = 0.64
+	_panel_instrumentos.anchor_bottom = 0.96
+	_panel_instrumentos.visible = false
+	_hud.add_child(_panel_instrumentos)
+
 	_fade_rect = ColorRect.new()
 	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade_rect.color = Color(0, 0, 0, 0)
@@ -518,6 +547,8 @@ func _iniciar_partida(con_cinematica: bool):
 	_objetos = [[], [], [], []]
 	_capitulo = 1
 	_danos_cap1 = 0
+	_turnos_cap2 = 0
+	_forzar_escenario_cap2 = false
 	_palancas_cap4 = 0
 	_fallos_bendy_cap5 = 0
 	_multiplicador_dano = 1
@@ -553,6 +584,8 @@ func _saltar_a_capitulo(cap: int):
 	_estudio.activar_capitulo(cap)
 	_colocar_jugadores()
 	if cap == 2:
+		_turnos_cap2 = 0
+		_forzar_escenario_cap2 = false
 		_dar_objetos_cap2_todos()
 	elif cap == 3:
 		for i in range(4):
@@ -617,6 +650,8 @@ func _actualizar_ui_estado():
 			_avatares[i].establecer_texto_extra("Vidas: %d/6" % _vidas[i])
 	_actualizar_tablas_vidas_3d()
 	_actualizar_hud_objetos()
+	if is_instance_valid(_btn_test_escenario):
+		_btn_test_escenario.visible = (_capitulo == 2)
 
 func _preparar_turno():
 	if _partida_terminada:
@@ -644,6 +679,12 @@ func _preparar_turno():
 		await _rotar_mesa_cap2()
 
 	_actualizar_ui_estado()
+
+	# Mecánica de escenario musical en Cap 2: cada X turnos el jugador activo va al atril del escenario
+	if _capitulo == 2 and ((_turnos_cap2 > 0 and _turnos_cap2 % TURNOS_MINIJUEGO_CAP2 == 0) or _forzar_escenario_cap2):
+		_forzar_escenario_cap2 = false
+		await _ejecutar_minijuego_instrumentos_cap2(_turno_actual)
+		return
 
 	# Mecánica de Cap 5 al inicio de tu turno: Beast Bendy "¿Bendy te sonríe?"
 	if _capitulo == 5 and _turno_actual == 0:
@@ -748,15 +789,21 @@ func _resolver_disparo(tirador: int, objetivo: int):
 		if is_instance_valid(_avatares[objetivo]):
 			_avatares[objetivo].establecer_expresion("impacto")
 		_actualizar_tinta_jugador(objetivo)
+		_actualizar_ui_estado()
 		_lbl_estado.text = "¡DISPARO VIVO! S%d pierde %d vida(s)." % [objetivo + 1, dano]
-		if _vidas[objetivo] <= 0:
-			await get_tree().create_timer(0.85).timeout
+		# Pausa para completar la animación de daño antes de girar la mesa
+		await get_tree().create_timer(1.45 if _vidas[objetivo] > 0 else 1.75).timeout
+		if _vidas[objetivo] > 0 and is_instance_valid(_avatares[objetivo]):
+			_avatares[objetivo].establecer_expresion("neutral")
 	else:
 		_lbl_estado.text = "Click... Bala muerta."
+		await get_tree().create_timer(0.70).timeout
 
 	var conserva := (not viva and tirador == objetivo)
 	if not conserva:
 		_turno_actual = (_turno_actual + 1) % 4
+		if _capitulo == 2:
+			_turnos_cap2 += 1
 
 	await _comprobar_transicion_capitulo()
 	_esperando = false
@@ -782,6 +829,8 @@ func _avanzar_capitulo(nuevo_cap: int):
 	_set_botones_habilitados(false)
 	_lbl_estado.text = "¡Algo está ocurriendo...!" if nuevo_cap == 2 else "¡Transición al Capítulo %d!" % nuevo_cap
 	if nuevo_cap == 2:
+		_turnos_cap2 = 0
+		_forzar_escenario_cap2 = false
 		await _estudio.transicion_cap1_a_2(_camara, _mesa, _avatares, _fade_rect, _world_env, _tinta_overlay)
 		_dar_objetos_cap2_todos()
 	elif nuevo_cap == 3:
@@ -815,6 +864,299 @@ func _avanzar_capitulo(nuevo_cap: int):
 # ==============================================================================
 # MINIJUEGOS Y MECÁNICAS POR CAPÍTULO
 # ==============================================================================
+
+func _asegurar_recursos_instrumentos():
+	if not _audio_melodia_exito:
+		_audio_melodia_exito = INST_HELPER.crear_audio_melodia_exito()
+	if not _audio_golpe_piano:
+		_audio_golpe_piano = INST_HELPER.crear_audio_golpe_piano()
+	if _iconos_instrumentos.is_empty():
+		for inst in INST_HELPER.INSTRUMENTOS:
+			_iconos_instrumentos[inst] = INST_HELPER.crear_textura_icono(inst, 72)
+
+func _reproducir_audio_wav(wav: AudioStreamWAV, vol_db: float = -4.0):
+	if not wav:
+		return
+	var asp := AudioStreamPlayer.new()
+	asp.stream = wav
+	asp.volume_db = vol_db
+	add_child(asp)
+	asp.finished.connect(asp.queue_free)
+	asp.play()
+
+func _asegurar_hojita_atril() -> Dictionary:
+	var deco := _estudio.find_child("DecoracionMusical", true, false) as Node3D if _estudio else null
+	var silla := deco.get_node_or_null("Silla_6") as Node3D if deco else null
+	var atril := deco.get_node_or_null("Atril_3") as Node3D if deco else null
+	var silla_pos := silla.global_position if silla else Vector3(-102.482, -3.048, -13.05)
+	var atril_pos := atril.global_position if atril else Vector3(-102.232, -3.048, -14.05)
+
+	if atril and not is_instance_valid(_hojita_atril):
+		_hojita_atril = MeshInstance3D.new()
+		_hojita_atril.name = "HojitaAtril"
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.49, 0.34)
+		_hojita_atril.mesh = qm
+		var norm_d := Vector3(0.0, 0.548, 0.836).normalized()
+		_hojita_atril.position = Vector3(0.0, 1.132, 0.015) + norm_d * 0.062
+		_hojita_atril.rotation_degrees = Vector3(-34.0, 0.0, 0.0)
+		_hojita_atril.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color.WHITE
+		_hojita_atril.material_override = mat
+		_hojita_atril.visible = false
+		atril.add_child(_hojita_atril)
+	return {"silla_pos": silla_pos, "atril_pos": atril_pos}
+
+func _ejecutar_minijuego_instrumentos_cap2(pid: int):
+	_esperando = true
+	_set_botones_habilitados(false)
+	_asegurar_recursos_instrumentos()
+	var refs := _asegurar_hojita_atril()
+	var silla_base: Vector3 = refs["silla_pos"]
+	var atril_pos: Vector3 = refs["atril_pos"]
+	var silla_asiento := Vector3(silla_base.x, silla_base.y + 0.62, silla_base.z)
+	var rot_hacia_atril := atan2(atril_pos.x - silla_asiento.x, atril_pos.z - silla_asiento.z)
+
+	var nombre_p := "TÚ" if pid == 0 else "S%d" % (pid + 1)
+	_lbl_estado.text = "¡AL ESCENARIO! %s pasa al atril musical..." % nombre_p
+
+	# Guardamos transformaciones iniciales de avatares y cámara
+	var pos_arma: Vector3 = _estudio.obtener_posicion_arma(2)
+	var cam_ini_xf := _camara.global_transform
+	var av_rot_ini: Array[float] = []
+	for j in range(4):
+		if j < _avatares.size() and is_instance_valid(_avatares[j]):
+			av_rot_ini.append(_avatares[j].modelo_raiz.rotation.y)
+		else:
+			av_rot_ini.append(0.0)
+
+	# Calculamos transformaciones objetivo mirando hacia Silla_6
+	var tw_ir := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for j in range(1, 4):
+		if not is_instance_valid(_avatares[j]) or _vidas[j] <= 0:
+			continue
+		if j == pid:
+			tw_ir.tween_property(_avatares[j], "position", silla_asiento, 0.85)
+			var d_a := wrapf(rot_hacia_atril - av_rot_ini[j], -PI, PI)
+			tw_ir.tween_property(_avatares[j].modelo_raiz, "rotation:y", av_rot_ini[j] + d_a, 0.85)
+		else:
+			var pj: Vector3 = _posiciones_asientos[j]["pos"]
+			var rot_mira := atan2(silla_asiento.x - pj.x, silla_asiento.z - pj.z)
+			var d_m := wrapf(rot_mira - av_rot_ini[j], -PI, PI)
+			tw_ir.tween_property(_avatares[j].modelo_raiz, "rotation:y", av_rot_ini[j] + d_m, 0.65)
+
+	var cam_dest := Transform3D.IDENTITY
+	if pid == 0:
+		var ojo := silla_asiento + Vector3(0.0, 0.72, 0.0)
+		var blanco := Vector3(atril_pos.x, atril_pos.y + 1.15, atril_pos.z)
+		cam_dest = Transform3D(Basis.looking_at((blanco - ojo).normalized(), Vector3.UP), ojo)
+	else:
+		var ojo0: Vector3 = _posiciones_asientos[0]["pos"] + Vector3(0.0, 0.78, 0.0)
+		var blanco_s := silla_asiento + Vector3(0.0, 0.50, 0.0)
+		cam_dest = Transform3D(Basis.looking_at((blanco_s - ojo0).normalized(), Vector3.UP), ojo0)
+	tw_ir.tween_property(_camara, "global_transform", cam_dest, 0.85)
+	await tw_ir.finished
+
+	# Generamos secuencia aleatoria de 4 instrumentos y la mostramos en el atril
+	var secuencia: Array[String] = []
+	for _k in range(4):
+		secuencia.append(INST_HELPER.INSTRUMENTOS[randi() % INST_HELPER.INSTRUMENTOS.size()])
+
+	if is_instance_valid(_hojita_atril):
+		var mat_h := _hojita_atril.material_override as StandardMaterial3D
+		if mat_h:
+			mat_h.albedo_texture = INST_HELPER.crear_textura_partitura(secuencia, true)
+		_hojita_atril.visible = true
+
+	if pid == 0:
+		_lbl_estado.text = "MEMORIZA LA SECUENCIA EN EL ATRIL..."
+	else:
+		_lbl_estado.text = "%s está memorizando la partitura en el escenario..." % nombre_p
+	await get_tree().create_timer(3.2 if pid == 0 else 2.2).timeout
+
+	# Desaparecen los instrumentos del atril
+	if is_instance_valid(_hojita_atril):
+		var mat_h2 := _hojita_atril.material_override as StandardMaterial3D
+		if mat_h2:
+			mat_h2.albedo_texture = INST_HELPER.crear_textura_partitura([], false)
+
+	var exito := false
+	if pid == 0:
+		exito = await _interfaz_seleccion_instrumentos(secuencia)
+	else:
+		_lbl_estado.text = "%s intenta tocar la melodía..." % nombre_p
+		await get_tree().create_timer(1.5).timeout
+		exito = (randf() < 0.55)
+
+	if exito:
+		_reproducir_audio_wav(_audio_melodia_exito, -4.0)
+		_lbl_estado.text = "¡MELODÍA PERFECTA! %s vuelve con 2 objetos extra." % nombre_p
+		if pid != 0 and is_instance_valid(_avatares[pid]):
+			_avatares[pid].establecer_expresion("feliz")
+		var pool := ["INTERRUPTOR", "CASETE", "HACHA", "SOPA"]
+		for _o in range(2):
+			_objetos[pid].append(pool[randi() % pool.size()])
+		await get_tree().create_timer(2.3).timeout
+	else:
+		_lbl_estado.text = "¡SECUENCIA INCORRECTA...!"
+		if pid == 0:
+			var tw_retro := create_tween().set_trans(Tween.TRANS_SINE)
+			var ojo_retro := silla_base + Vector3(-1.35, 1.55, -2.35)
+			var xf_retro := Transform3D(Basis.looking_at((silla_asiento - ojo_retro).normalized(), Vector3.UP), ojo_retro)
+			tw_retro.tween_property(_camara, "global_transform", xf_retro, 0.75)
+			await tw_retro.finished
+			await get_tree().create_timer(0.45).timeout
+		else:
+			await get_tree().create_timer(1.1).timeout
+
+		# Cae un piano encima del jugador en el escenario
+		var piano := INST_HELPER.crear_piano_3d()
+		piano.position = Vector3(silla_base.x, silla_base.y + 5.8, silla_base.z)
+		piano.rotation.y = rot_hacia_atril
+		add_child(piano)
+
+		var tw_p := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw_p.tween_property(piano, "position:y", silla_base.y + 0.35, 0.36)
+		await tw_p.finished
+
+		_reproducir_audio_wav(_audio_golpe_piano, -2.0)
+		_efecto_splash_tinta(silla_asiento + Vector3(0, 0.4, 0))
+		_vidas[pid] = maxi(0, _vidas[pid] - 1)
+		_actualizar_tinta_jugador(pid)
+		_actualizar_tablas_vidas_3d()
+		if pid != 0 and is_instance_valid(_avatares[pid]):
+			_avatares[pid].establecer_expresion("impacto")
+		_lbl_estado.text = "¡CRASH! Un piano cayó sobre %s (-1 vida)." % nombre_p
+
+		# Pequeño temblor de cámara al impacto
+		var cam_pos_orig := _camara.position
+		for _sh in range(6):
+			_camara.position = cam_pos_orig + Vector3(randf_range(-0.08, 0.08), randf_range(-0.08, 0.08), 0.0)
+			await get_tree().create_timer(0.05).timeout
+		_camara.position = cam_pos_orig
+
+		await get_tree().create_timer(1.15).timeout
+		piano.queue_free()
+
+	if is_instance_valid(_hojita_atril):
+		_hojita_atril.visible = false
+
+	# Regresan todos a la mesa redonda
+	var tw_vuelta := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for j in range(1, 4):
+		if not is_instance_valid(_avatares[j]):
+			continue
+		var pj: Vector3 = _posiciones_asientos[j]["pos"]
+		var ry_dest: float = _posiciones_asientos[j]["rot_y"]
+		if j == pid:
+			tw_vuelta.tween_property(_avatares[j], "position", pj, 0.80)
+		var cur_r: float = float(_avatares[j].modelo_raiz.rotation.y)
+		var diff_r := wrapf(ry_dest - cur_r, -PI, PI)
+		tw_vuelta.tween_property(_avatares[j].modelo_raiz, "rotation:y", cur_r + diff_r, 0.70)
+	tw_vuelta.tween_property(_camara, "global_transform", cam_ini_xf, 0.80)
+	await tw_vuelta.finished
+
+	if pid != 0 and is_instance_valid(_avatares[pid]) and _vidas[pid] > 0:
+		_avatares[pid].establecer_expresion("neutral")
+
+	_colocar_camara_asiento_0()
+	_turnos_cap2 += 1
+	_turno_actual = (_turno_actual + 1) % 4
+	await _comprobar_transicion_capitulo()
+	_esperando = false
+	_preparar_turno()
+
+func _interfaz_seleccion_instrumentos(secuencia: Array[String]) -> bool:
+	for c in _panel_instrumentos.get_children():
+		c.queue_free()
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	_panel_instrumentos.add_child(vb)
+
+	var lbl := Label.new()
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.text = "¡TOCA LA SECUENCIA EN ORDEN! (10s)"
+	vb.add_child(lbl)
+
+	var barra := ProgressBar.new()
+	barra.min_value = 0.0
+	barra.max_value = 10.0
+	barra.value = 10.0
+	barra.show_percentage = false
+	barra.custom_minimum_size = Vector2(0, 14)
+	vb.add_child(barra)
+
+	var lbl_progreso := Label.new()
+	lbl_progreso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_progreso.text = "Progreso: [ ? ]  [ ? ]  [ ? ]  [ ? ]"
+	vb.add_child(lbl_progreso)
+
+	var hb := HBoxContainer.new()
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("separation", 12)
+	vb.add_child(hb)
+
+	var entrada: Array[String] = []
+	var terminado := [false, false] # [done, win]
+
+	for inst_name in INST_HELPER.INSTRUMENTOS:
+		var inst: String = inst_name
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(128, 108)
+		var vbtn := VBoxContainer.new()
+		vbtn.alignment = BoxContainer.ALIGNMENT_CENTER
+		vbtn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbtn.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var tr := TextureRect.new()
+		tr.texture = _iconos_instrumentos.get(inst)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(68, 68)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbtn.add_child(tr)
+		var lt := Label.new()
+		lt.text = inst
+		lt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbtn.add_child(lt)
+		btn.add_child(vbtn)
+
+		btn.pressed.connect(func():
+			if terminado[0]:
+				return
+			entrada.append(inst)
+			var txt := "Progreso:"
+			for k in range(4):
+				txt += "  [ %s ]" % (entrada[k] if k < entrada.size() else "?")
+			lbl_progreso.text = txt
+			var idx_c := entrada.size() - 1
+			if entrada[idx_c] != secuencia[idx_c]:
+				terminado[0] = true
+				terminado[1] = false
+			elif entrada.size() >= secuencia.size():
+				terminado[0] = true
+				terminado[1] = true
+		)
+		hb.add_child(btn)
+
+	_hb_objetos.visible = false
+	_hb_acciones.visible = false
+	_panel_instrumentos.visible = true
+	var t_rest := 10.0
+	while t_rest > 0.0 and not terminado[0]:
+		await get_tree().process_frame
+		t_rest -= get_process_delta_time()
+		barra.value = maxf(0.0, t_rest)
+		lbl.text = "¡TOCA LA SECUENCIA EN ORDEN! (%.1fs)" % maxf(0.0, t_rest)
+
+	_panel_instrumentos.visible = false
+	_hb_objetos.visible = true
+	_hb_acciones.visible = true
+	return terminado[1]
 
 func _minijuego_casete_musica() -> bool:
 	for c in _modal_container.get_children(): c.queue_free()
@@ -1232,4 +1574,5 @@ func _input(event: InputEvent):
 		_iniciar_partida(false)
 	elif event is InputEventMouseMotion and not _esperando:
 		_yaw_offset = clampf(_yaw_offset - event.relative.x * 0.0045, -1.35, 1.35)
-		_camara.rotation = Vector3(-0.30, _yaw_base + _yaw_offset, 0.0)
+		var pitch := -0.16 if _capitulo == 2 else -0.30
+		_camara.rotation = Vector3(pitch, _yaw_base + _yaw_offset, 0.0)
