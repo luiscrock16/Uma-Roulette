@@ -13,9 +13,24 @@
 [ext_resource type="Shader" path="res://shaders/haz_luz_bendy.gdshader" id="11_shader_haz"]
 [ext_resource type="ArrayMesh" path="res://assets/modelos/bendy/props_cap2/haz_proyector_mesh.tres" id="12_mesh_proj"]
 [ext_resource type="ArrayMesh" path="res://assets/modelos/bendy/props_cap2/haz_cono_centro_mesh.tres" id="13_mesh_cono"]
+[ext_resource type="Script" path="res://scripts/PantallaVideoBendy.gd" id="14_script_video"]
+[ext_resource type="Shader" path="res://shaders/pantalla_video_bendy.gdshader" id="15_shader_video"]
+[ext_resource type="VideoStreamTheora" path="res://assets/videos/test/test1.ogv" id="16_video_ogv"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_mesa"]
 size = Vector3(2.45, 0.14, 2.45)
+
+[sub_resource type="QuadMesh" id="QuadMesh_video"]
+size = Vector2(5.16, 3.48)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_video"]
+shader = ExtResource("15_shader_video")
+shader_parameter/color_oscuro = Color(0.09, 0.05, 0.02, 1)
+shader_parameter/color_claro = Color(1, 0.85, 0.48, 1)
+shader_parameter/brillo = 1.35
+shader_parameter/contraste = 1.15
+shader_parameter/vineta = 0.55
+shader_parameter/parpadeo = 0.06
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_haz_proj"]
 render_priority = 1
@@ -149,6 +164,32 @@ transform = Transform3D(1.018811, 0, -0.254018, 0, 1.05, 0, 0.254018, 0, 1.01881
 
 [node name="Atril_5" parent="DecoracionMusical" unique_id=1800000022 instance=ExtResource("9_atril")]
 transform = Transform3D(0.973543, 0, -0.393337, 0, 1.05, 0, 0.393337, 0, 0.973543, -1.95, 0, 1.15)
+
+[node name="PantallaVideo" type="Node3D" parent="DecoracionMusical" unique_id=1800000050]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 3.85, 3.68)
+script = ExtResource("14_script_video")
+volumen_db = -16.0
+
+[node name="SubViewport" type="SubViewport" parent="DecoracionMusical/PantallaVideo" unique_id=1800000051]
+size = Vector2i(640, 360)
+render_target_update_mode = 4
+
+[node name="VideoStreamPlayer" type="VideoStreamPlayer" parent="DecoracionMusical/PantallaVideo/SubViewport" unique_id=1800000052]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+stream = ExtResource("16_video_ogv")
+volume_db = -16.0
+autoplay = true
+expand = true
+loop = true
+
+[node name="PantallaVideoMesh" type="MeshInstance3D" parent="DecoracionMusical/PantallaVideo" unique_id=1800000053]
+cast_shadow = 0
+mesh = SubResource("QuadMesh_video")
+surface_material_override/0 = SubResource("ShaderMaterial_video")
 
 [node name="PackMesaJugadores" type="Node3D" parent="." unique_id=1540569477]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.06221, -3.3281524, -20.618607)

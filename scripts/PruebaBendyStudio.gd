@@ -20,6 +20,8 @@ var _camara: Camera3D = null
 
 var _estudio: Node3D = null
 var _mesa: Node3D = null
+var _mesa_cuadrada: Node3D = null
+var _mesa_redonda: Node3D = null
 var _pivote_arma: Node3D = null
 var _contenedor_jugadores: Node3D = null
 var _avatares: Array[Node3D] = []
@@ -27,6 +29,9 @@ var _mats_tinta_jugadores: Array[Array] = [[], [], [], []]
 var _caras_jugadores: Array[Array] = [[], [], [], []]
 var _mat_splash_cache: ShaderMaterial = null
 var _posiciones_asientos: Array[Dictionary] = []
+var _asientos_base: Array[Vector3] = []
+var _tablas_nodos: Array[Node3D] = []
+var _rot_mesa_acumulada: float = 0.0
 
 var _capitulo: int = 1
 var _vidas: Array[int] = [6, 6, 6, 6]
@@ -112,13 +117,16 @@ func _construir_mesa():
 	mat_t.albedo_color = Color(0.16, 0.11, 0.06)
 	mat_t.roughness = 0.90
 
+	_mesa_cuadrada = Node3D.new()
+	_mesa.add_child(_mesa_cuadrada)
+
 	var tablero := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(2.45, 0.14, 2.45)
 	tablero.mesh = bm
 	tablero.position = Vector3(0, 0.88, 0)
 	tablero.material_override = mat_m
-	_mesa.add_child(tablero)
+	_mesa_cuadrada.add_child(tablero)
 
 	var centro := MeshInstance3D.new()
 	var bm2 := BoxMesh.new()
@@ -126,7 +134,44 @@ func _construir_mesa():
 	centro.mesh = bm2
 	centro.position = Vector3(0, 0.96, 0)
 	centro.material_override = mat_t
-	_mesa.add_child(centro)
+	_mesa_cuadrada.add_child(centro)
+
+	_mesa_redonda = Node3D.new()
+	_mesa_redonda.visible = false
+	_mesa.add_child(_mesa_redonda)
+
+	var tab_red := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.48
+	cm.bottom_radius = 1.48
+	cm.height = 0.14
+	cm.radial_segments = 32
+	tab_red.mesh = cm
+	tab_red.position = Vector3(0, 0.88, 0)
+	tab_red.material_override = mat_m
+	_mesa_redonda.add_child(tab_red)
+
+	var cen_red := MeshInstance3D.new()
+	var cm2 := CylinderMesh.new()
+	cm2.top_radius = 1.28
+	cm2.bottom_radius = 1.28
+	cm2.height = 0.03
+	cm2.radial_segments = 32
+	cen_red.mesh = cm2
+	cen_red.position = Vector3(0, 0.96, 0)
+	cen_red.material_override = mat_t
+	_mesa_redonda.add_child(cen_red)
+
+	var ped_red := MeshInstance3D.new()
+	var cm3 := CylinderMesh.new()
+	cm3.top_radius = 0.28
+	cm3.bottom_radius = 0.42
+	cm3.height = 0.82
+	cm3.radial_segments = 20
+	ped_red.mesh = cm3
+	ped_red.position = Vector3(0, 0.41, 0)
+	ped_red.material_override = mat_m
+	_mesa_redonda.add_child(ped_red)
 
 	_pivote_arma = Node3D.new()
 	_pivote_arma.position = Vector3(0, 1.06, 0)
@@ -150,6 +195,12 @@ func _colocar_jugadores():
 	if is_instance_valid(_mesa):
 		_mesa.visible = mostrar_mesa
 		_mesa.global_transform = xf_pack
+	if is_instance_valid(_mesa_cuadrada):
+		_mesa_cuadrada.visible = (_capitulo != 2)
+	if is_instance_valid(_mesa_redonda):
+		_mesa_redonda.visible = (_capitulo == 2)
+		_mesa_redonda.rotation.y = 0.0
+	_rot_mesa_acumulada = 0.0
 	var pos_arma: Vector3 = _estudio.obtener_posicion_arma(_capitulo)
 	if is_instance_valid(_pivote_arma):
 		_pivote_arma.position = pos_arma
@@ -158,15 +209,20 @@ func _colocar_jugadores():
 	_actualizar_iluminacion_capitulo(_capitulo)
 
 	var asientos: Array[Dictionary] = _estudio.obtener_asientos_capitulo(_capitulo)
+	_asientos_base.clear()
 	for i in range(4):
-		var pos := Vector3.ZERO
-		var rot_y := 0.0
+		var pos_b := Vector3.ZERO
 		if i < asientos.size():
-			pos = asientos[i]["pos"]
+			pos_b = asientos[i]["pos"]
 		else:
 			var ang := (PI * 0.5) + (TAU / 4.0) * float(i)
-			pos = Vector3(cos(ang) * 1.72, 0.80, sin(ang) * 1.72)
-		rot_y = atan2(pos_arma.x - pos.x, pos_arma.z - pos.z)
+			pos_b = Vector3(cos(ang) * 1.72, 0.80, sin(ang) * 1.72)
+		_asientos_base.append(pos_b)
+
+	for i in range(4):
+		var idx_asiento := ((i - _turno_actual + 2 + 4) % 4) if _capitulo == 2 else i
+		var pos: Vector3 = _asientos_base[idx_asiento]
+		var rot_y := atan2(pos_arma.x - pos.x, pos_arma.z - pos.z)
 		_posiciones_asientos.append({"pos": pos, "rot_y": rot_y})
 
 		var av = ESCENA_CHIBI.instantiate()
@@ -199,6 +255,7 @@ func _actualizar_iluminacion_capitulo(cap: int):
 
 func _construir_tablas_vidas_3d():
 	_tablas_vidas.clear()
+	_tablas_nodos.clear()
 	for n in get_children():
 		if n.name.begins_with("TablaVidas_"):
 			n.queue_free()
@@ -215,19 +272,23 @@ func _construir_tablas_vidas_3d():
 		var p_asiento: Vector3 = _posiciones_asientos[i]["pos"] if i < _posiciones_asientos.size() else Vector3.ZERO
 		var cont := Node3D.new()
 		cont.name = "TablaVidas_%d" % i
-		if mostrar_mesa:
-			var ang := (PI * 0.5) + (TAU / 4.0) * float(i)
-			var local_p := Vector3(cos(ang) * 0.88, 0.995, sin(ang) * 0.88)
-			cont.position = _mesa.global_transform * local_p
-			cont.rotation.y = _mesa.global_rotation.y + atan2(-local_p.x, -local_p.z)
+		var dir_c: Vector3 = pos_arma - p_asiento
+		dir_c.y = 0.0
+		if dir_c.length() > 0.01:
+			dir_c = dir_c.normalized()
+		if mostrar_mesa and is_instance_valid(_mesa):
+			var mesa_c: Vector3 = _mesa.global_position
+			var dir_m: Vector3 = p_asiento - mesa_c
+			dir_m.y = 0.0
+			if dir_m.length() > 0.01:
+				dir_m = dir_m.normalized()
+			cont.position = Vector3(mesa_c.x, _mesa.global_position.y + 0.995, mesa_c.z) + dir_m * 0.88
+			cont.rotation.y = atan2(-dir_m.x, -dir_m.z)
 		else:
-			var dir_c: Vector3 = pos_arma - p_asiento
-			dir_c.y = 0.0
-			if dir_c.length() > 0.01:
-				dir_c = dir_c.normalized()
 			cont.position = p_asiento + dir_c * 0.85 + Vector3(0, -0.35, 0)
 			cont.rotation.y = atan2(dir_c.x, dir_c.z)
 		add_child(cont)
+		_tablas_nodos.append(cont)
 		var base := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.46, 0.035, 0.12)
@@ -264,7 +325,72 @@ func _colocar_camara_asiento_0():
 	_camara.position = pos0 + Vector3(0.0, 0.78, 0.0)
 	_yaw_base = atan2(pos_arma.x - pos0.x, pos_arma.z - pos0.z) + PI
 	_yaw_offset = 0.0
-	_camara.rotation = Vector3(-0.30, _yaw_base, 0.0)
+	var pitch := -0.16 if _capitulo == 2 else -0.30
+	_camara.rotation = Vector3(pitch, _yaw_base, 0.0)
+
+func _rotar_mesa_cap2():
+	if _capitulo != 2 or _asientos_base.size() < 4:
+		return
+	var pos_arma: Vector3 = _estudio.obtener_posicion_arma(2)
+	var centro: Vector3 = _mesa.global_position if is_instance_valid(_mesa) else pos_arma
+	var ya_en_sitio := true
+	for i in range(4):
+		var idx_s := (i - _turno_actual + 2 + 4) % 4
+		if _posiciones_asientos[i]["pos"].distance_to(_asientos_base[idx_s]) > 0.05:
+			ya_en_sitio = false
+			break
+	if ya_en_sitio:
+		return
+
+	var ang_ini: Array[float] = []
+	var rad_ini: Array[float] = []
+	var y_ini: Array[float] = []
+	var ang_fin: Array[float] = []
+	var rad_fin: Array[float] = []
+	var y_fin: Array[float] = []
+	for i in range(4):
+		var p_old: Vector3 = _posiciones_asientos[i]["pos"]
+		var d_old := Vector2(p_old.x - centro.x, p_old.z - centro.z)
+		ang_ini.append(atan2(d_old.y, d_old.x))
+		rad_ini.append(d_old.length())
+		y_ini.append(p_old.y)
+
+		var idx_s := (i - _turno_actual + 2 + 4) % 4
+		var p_new: Vector3 = _asientos_base[idx_s]
+		var d_new := Vector2(p_new.x - centro.x, p_new.z - centro.z)
+		var a_n := atan2(d_new.y, d_new.x)
+		var diff := wrapf(a_n - ang_ini[i], -PI, PI)
+		ang_fin.append(ang_ini[i] + diff)
+		rad_fin.append(d_new.length())
+		y_fin.append(p_new.y)
+		_posiciones_asientos[i] = {"pos": p_new, "rot_y": atan2(pos_arma.x - p_new.x, pos_arma.z - p_new.z)}
+
+	var rot_mesa_ini := _rot_mesa_acumulada
+	_rot_mesa_acumulada += PI * 0.5
+	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(func(t: float):
+		if is_instance_valid(_mesa_redonda):
+			_mesa_redonda.rotation.y = lerpf(rot_mesa_ini, _rot_mesa_acumulada, t)
+		for i in range(4):
+			var a := lerpf(ang_ini[i], ang_fin[i], t)
+			var r := lerpf(rad_ini[i], rad_fin[i], t)
+			var y := lerpf(y_ini[i], y_fin[i], t)
+			var p := Vector3(centro.x + cos(a) * r, y, centro.z + sin(a) * r)
+			var ry := atan2(pos_arma.x - p.x, pos_arma.z - p.z)
+			if i < _avatares.size() and is_instance_valid(_avatares[i]):
+				_avatares[i].position = p
+				_avatares[i].modelo_raiz.rotation.y = ry
+			if i < _tablas_nodos.size() and is_instance_valid(_tablas_nodos[i]):
+				var dir_m := Vector3(cos(a), 0.0, sin(a))
+				_tablas_nodos[i].position = Vector3(centro.x, centro.y + 0.995, centro.z) + dir_m * 0.88
+				_tablas_nodos[i].rotation.y = atan2(-dir_m.x, -dir_m.z)
+			if i == 0 and is_instance_valid(_camara):
+				_camara.position = p + Vector3(0.0, 0.78, 0.0)
+				_yaw_base = ry + PI
+				_yaw_offset = 0.0
+				_camara.rotation = Vector3(-0.16, _yaw_base, 0.0)
+	, 0.0, 1.0, 0.68)
+	await tw.finished
 
 func _construir_hud():
 	_hud = CanvasLayer.new()
@@ -512,6 +638,10 @@ func _preparar_turno():
 	if _balas.is_empty():
 		_cargar_ronda_balas()
 		return
+
+	if _capitulo == 2:
+		_set_botones_habilitados(false)
+		await _rotar_mesa_cap2()
 
 	_actualizar_ui_estado()
 
