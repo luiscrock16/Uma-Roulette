@@ -1,46 +1,144 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://c7vem867bkksk"]
 
-[ext_resource type="Script" path="res://scripts/BendyCapituloEditor.gd" id="1_cap"]
-[ext_resource type="PackedScene" path="res://assets/modelos/bendy/cap2.glb" id="2_glb"]
+[ext_resource type="Script" uid="uid://cuxhn0ltatq7o" path="res://scripts/BendyCapituloEditor.gd" id="1_cap"]
+[ext_resource type="PackedScene" uid="uid://7l6re744s6wp" path="res://assets/modelos/bendy/cap2.glb" id="2_glb"]
+[ext_resource type="PackedScene" uid="uid://ctehplu5wn78b" path="res://assets/modelos/bendy/props_cap2/pantalla_bendy.glb" id="3_pantalla"]
+[ext_resource type="PackedScene" uid="uid://b8pdokenfva4j" path="res://assets/modelos/bendy/props_cap2/cuadro_nota_bendy.glb" id="4_cuadro"]
+[ext_resource type="PackedScene" uid="uid://cpt5c3fsvf8b" path="res://assets/modelos/bendy/props_cap2/microfono_bendy.glb" id="5_micro"]
+[ext_resource type="PackedScene" uid="uid://b0u21ceyw3o5j" path="res://assets/modelos/bendy/props_cap2/bombo_bendy.glb" id="6_bombo"]
+[ext_resource type="PackedScene" uid="uid://djhh55o3airfk" path="res://assets/modelos/bendy/props_cap2/contrabajo_bendy.glb" id="7_contrabajo"]
+[ext_resource type="PackedScene" uid="uid://dr8coakfkxd5q" path="res://assets/modelos/bendy/props_cap2/silla_bendy.glb" id="8_silla"]
+[ext_resource type="PackedScene" uid="uid://5u78184uugyq" path="res://assets/modelos/bendy/props_cap2/atril_bendy.glb" id="9_atril"]
+[ext_resource type="PackedScene" uid="uid://h6ylbk0mq41l" path="res://assets/modelos/bendy/props_cap2/bongos_bendy.glb" id="10_bongos"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_mesa"]
 size = Vector3(2.45, 0.14, 2.45)
 
-[node name="BendyCap2" type="Node3D"]
+[node name="BendyCap2" type="Node3D" unique_id=1907205952]
 script = ExtResource("1_cap")
 numero_capitulo = 2
 
-[node name="EscenarioGLB" parent="." instance=ExtResource("2_glb")]
+[node name="EscenarioGLB" parent="." unique_id=210729863 instance=ExtResource("2_glb")]
 
-[node name="LuzSepia1" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.06, 0.5, -20.62)
-light_color = Color(1, 0.78, 0.4, 1)
-light_energy = 2.0
-omni_range = 24.0
+[node name="LuzSepia1" type="OmniLight3D" parent="." unique_id=1125531256]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.06, 0.35, -20.62)
+light_color = Color(1, 0.72, 0.34, 1)
+light_energy = 1.35
+omni_range = 15.0
 
-[node name="PackMesaJugadores" type="Node3D" parent="."]
+[node name="LuzPantalla" type="SpotLight3D" parent="." unique_id=1125531257]
+transform = Transform3D(1, 0, 0, 0, 0.951057, 0.309017, 0, -0.309017, 0.951057, -103.03, 0.95, -10.35)
+light_color = Color(1, 0.79, 0.4, 1)
+light_energy = 6.5
+shadow_enabled = true
+spot_range = 18.0
+spot_angle = 52.0
+spot_angle_attenuation = 0.8
+
+[node name="LuzPantallaGlow" type="OmniLight3D" parent="." unique_id=1125531258]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.03, 1, -10.55)
+light_color = Color(1, 0.76, 0.35, 1)
+light_energy = 1.6
+omni_range = 7.5
+
+[node name="LuzEscenarioAmbiente" type="OmniLight3D" parent="." unique_id=1125531259]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.03, 2.2, -14.2)
+light_color = Color(0.95, 0.68, 0.32, 1)
+light_energy = 0.45
+omni_range = 10.0
+
+[node name="DecoracionMusical" type="Node3D" parent="." unique_id=1800000000]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.032, -3.048, -13.6)
+
+[node name="PantallaProyeccion" parent="DecoracionMusical" unique_id=1800000001 instance=ExtResource("3_pantalla")]
+transform = Transform3D(-1.75, 0, 0, 0, 1.75, 0, 0, 0, -1.5, 0, 3.85, 3.74)
+
+[node name="CuadroNotaIzq" parent="DecoracionMusical" unique_id=1800000002 instance=ExtResource("4_cuadro")]
+transform = Transform3D(-1.392331, -0.14634, 0, -0.14634, 1.392331, 0, 0, 0, -1.4, 3.65, 4.95, 3.78)
+
+[node name="CuadroNotaDer" parent="DecoracionMusical" unique_id=1800000003 instance=ExtResource("4_cuadro")]
+transform = Transform3D(-1.389565, 0.170617, 0, 0.170617, 1.389565, 0, 0, 0, -1.4, -3.65, 4.55, 3.78)
+
+[node name="Microfono_1" parent="DecoracionMusical" unique_id=1800000004 instance=ExtResource("5_micro")]
+transform = Transform3D(-1.352296, 0, 0.362347, 0, 2.55, 0, -0.362347, 0, -1.352296, 3.2, 3.35, 2.65)
+
+[node name="Microfono_2" parent="DecoracionMusical" unique_id=1800000005 instance=ExtResource("5_micro")]
+transform = Transform3D(-1.245243, 0, -0.108945, 0, 2.6, 0, 0.108945, 0, -1.245243, 2.25, 3.7, 2.95)
+
+[node name="Microfono_3" parent="DecoracionMusical" unique_id=1800000006 instance=ExtResource("5_micro")]
+transform = Transform3D(-1.400592, 0, -0.375288, 0, 2.6, 0, 0.375288, 0, -1.400592, -3.45, 3.05, 1.75)
+
+[node name="Bombo" parent="DecoracionMusical" unique_id=1800000007 instance=ExtResource("6_bombo")]
+transform = Transform3D(-0.957556, 0, -0.803485, 0, 1.25, 0, 0.803485, 0, -0.957556, 4.55, 0, 2.75)
+
+[node name="Contrabajo" parent="DecoracionMusical" unique_id=1800000008 instance=ExtResource("7_contrabajo")]
+transform = Transform3D(-0.999365, -0.08528, 0.694547, 0, 1.210906, 0.148681, -0.699763, 0.121792, -0.991916, -4.7, 0, 2.7)
+
+[node name="Silla_1" parent="DecoracionMusical" unique_id=1800000009 instance=ExtResource("8_silla")]
+transform = Transform3D(-1.065183, 0, -0.346099, 0, 1.12, 0, 0.346099, 0, -1.065183, 3, 0, 2.1)
+
+[node name="Silla_2" parent="DecoracionMusical" unique_id=1800000010 instance=ExtResource("8_silla")]
+transform = Transform3D(-1.113865, 0, -0.117072, 0, 1.12, 0, 0.117072, 0, -1.113865, 1.2, 0, 2.4)
+
+[node name="Silla_3" parent="DecoracionMusical" unique_id=1800000011 instance=ExtResource("8_silla")]
+transform = Transform3D(-1.113865, 0, 0.117072, 0, 1.12, 0, -0.117072, 0, -1.113865, -0.65, 0, 2.35)
+
+[node name="Silla_4" parent="DecoracionMusical" unique_id=1800000012 instance=ExtResource("8_silla")]
+transform = Transform3D(-1.038446, 0, 0.419559, 0, 1.12, 0, -0.419559, 0, -1.038446, -2.6, 0, 1.95)
+
+[node name="Silla_5" parent="DecoracionMusical" unique_id=1800000013 instance=ExtResource("8_silla")]
+transform = Transform3D(-1.038446, 0, -0.419559, 0, 1.12, 0, 0.419559, 0, -1.038446, 2.15, 0, 0.4)
+
+[node name="Bongos" parent="DecoracionMusical" unique_id=1800000014 instance=ExtResource("10_bongos")]
+transform = Transform3D(-1.094077, 0, -0.442036, 0, 1.18, 0, 0.442036, 0, -1.094077, 2.13, 0.526, 0.42)
+
+[node name="Silla_6" parent="DecoracionMusical" unique_id=1800000015 instance=ExtResource("8_silla")]
+transform = Transform3D(-1.102985, 0, -0.194486, 0, 1.12, 0, 0.194486, 0, -1.102985, 0.55, 0, 0.55)
+
+[node name="Silla_7" parent="DecoracionMusical" unique_id=1800000016 instance=ExtResource("8_silla")]
+transform = Transform3D(-1.086731, 0, 0.270953, 0, 1.12, 0, -0.270953, 0, -1.086731, -1.15, 0, 0.25)
+
+[node name="Silla_8" parent="DecoracionMusical" unique_id=1800000017 instance=ExtResource("8_silla")]
+transform = Transform3D(-0.906099, 0, 0.658319, 0, 1.12, 0, -0.658319, 0, -0.906099, -2.85, 0, -0.55)
+
+[node name="Atril_1" parent="DecoracionMusical" unique_id=1800000018 instance=ExtResource("9_atril")]
+transform = Transform3D(0.998609, 0, 0.324468, 0, 1.05, 0, -0.324468, 0, 0.998609, 3.45, 0, 0.9)
+
+[node name="Atril_2" parent="DecoracionMusical" unique_id=1800000019 instance=ExtResource("9_atril")]
+transform = Transform3D(0.959223, 0, 0.427073, 0, 1.05, 0, -0.427073, 0, 0.959223, 2.55, 0, -0.55)
+
+[node name="Atril_3" parent="DecoracionMusical" unique_id=1800000020 instance=ExtResource("9_atril")]
+transform = Transform3D(1.027055, 0, 0.218307, 0, 1.05, 0, -0.218307, 0, 1.027055, 0.8, 0, -0.45)
+
+[node name="Atril_4" parent="DecoracionMusical" unique_id=1800000021 instance=ExtResource("9_atril")]
+transform = Transform3D(1.018811, 0, -0.254018, 0, 1.05, 0, 0.254018, 0, 1.018811, -0.85, 0, -0.75)
+
+[node name="Atril_5" parent="DecoracionMusical" unique_id=1800000022 instance=ExtResource("9_atril")]
+transform = Transform3D(0.973543, 0, -0.393337, 0, 1.05, 0, 0.393337, 0, 0.973543, -1.95, 0, 1.15)
+
+[node name="PackMesaJugadores" type="Node3D" parent="." unique_id=1540569477]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.06221, -3.3281524, -20.618607)
 
-[node name="MesaReferencia" type="MeshInstance3D" parent="PackMesaJugadores"]
+[node name="MesaReferencia" type="MeshInstance3D" parent="PackMesaJugadores" unique_id=1374537750]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
 mesh = SubResource("BoxMesh_mesa")
 
-[node name="Asiento_1" type="Marker3D" parent="PackMesaJugadores"]
+[node name="Asiento_1" type="Marker3D" parent="PackMesaJugadores" unique_id=1776928022]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 1.72)
 gizmo_extents = 0.5
 
-[node name="Asiento_2" type="Marker3D" parent="PackMesaJugadores"]
+[node name="Asiento_2" type="Marker3D" parent="PackMesaJugadores" unique_id=1194156478]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -1.72, 0.8, 0)
 gizmo_extents = 0.5
 
-[node name="Asiento_3" type="Marker3D" parent="PackMesaJugadores"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.8, -1.72)
+[node name="Asiento_3" type="Marker3D" parent="PackMesaJugadores" unique_id=1526041394]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.79999995, -2.1062431)
 gizmo_extents = 0.5
 
-[node name="Asiento_4" type="Marker3D" parent="PackMesaJugadores"]
+[node name="Asiento_4" type="Marker3D" parent="PackMesaJugadores" unique_id=1884651721]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1.72, 0.8, 0)
 gizmo_extents = 0.5
 
-[node name="PosicionArma" type="Marker3D" parent="PackMesaJugadores"]
+[node name="PosicionArma" type="Marker3D" parent="PackMesaJugadores" unique_id=743074234]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.06, 0)
 gizmo_extents = 0.4
