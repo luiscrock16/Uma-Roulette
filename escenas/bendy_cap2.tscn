@@ -16,6 +16,9 @@
 [ext_resource type="Script" path="res://scripts/PantallaVideoBendy.gd" id="14_script_video"]
 [ext_resource type="Shader" path="res://shaders/pantalla_video_bendy.gdshader" id="15_shader_video"]
 [ext_resource type="VideoStreamTheora" path="res://assets/videos/test/test1.ogv" id="16_video_ogv"]
+[ext_resource type="PackedScene" uid="uid://x1afyjrmkjn4" path="res://assets/modelos/bendy/props_cap2/piano_bendy.glb" id="17_piano"]
+[ext_resource type="PackedScene" uid="uid://cv8kjseryf0at" path="res://assets/modelos/bendy/props_cap2/banjo_bendy.glb" id="18_banjo"]
+[ext_resource type="PackedScene" uid="uid://dif62fyg1tp4b" path="res://assets/modelos/bendy/props_cap2/violin_bendy.glb" id="19_violin"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_mesa"]
 size = Vector3(2.45, 0.14, 2.45)
@@ -123,46 +126,55 @@ transform = Transform3D(-0.957556, 0, -0.803485, 0, 1.25, 0, 0.803485, 0, -0.957
 [node name="Contrabajo" parent="DecoracionMusical" unique_id=1800000008 instance=ExtResource("7_contrabajo")]
 transform = Transform3D(-0.999365, -0.08528, 0.694547, 0, 1.210906, 0.148681, -0.699763, 0.121792, -0.991916, -4.7, 0, 2.7)
 
-[node name="Silla_1" parent="DecoracionMusical" unique_id=1800000009 instance=ExtResource("8_silla")]
+[node name="Piano" parent="DecoracionMusical" unique_id=1800000009 instance=ExtResource("17_piano")]
+transform = Transform3D(-0.346099, 0, -1.065183, 0, 1.12, 0, 1.065183, 0, -0.346099, 4.65, 0, 0.35)
+
+[node name="Banjo" parent="DecoracionMusical" unique_id=1800000010 instance=ExtResource("18_banjo")]
+transform = Transform3D(-1.052243, -0.040418, 0.462224, 0.114324, 1.087724, 0.35537, -0.449683, 0.371112, -0.991242, -2.6, 0, 1.48)
+
+[node name="Violin" parent="DecoracionMusical" unique_id=1800000011 instance=ExtResource("19_violin")]
+transform = Transform3D(-0.841397, 0.783658, -0.020762, 0.037661, 0.07083, 1.147199, 0.783028, 0.838668, -0.077487, 1.22, 0.545, 2.38)
+
+[node name="Silla_1" parent="DecoracionMusical" unique_id=1800000012 instance=ExtResource("8_silla")]
 transform = Transform3D(-1.065183, 0, -0.346099, 0, 1.12, 0, 0.346099, 0, -1.065183, 3, 0, 2.1)
 
-[node name="Silla_2" parent="DecoracionMusical" unique_id=1800000010 instance=ExtResource("8_silla")]
+[node name="Silla_2" parent="DecoracionMusical" unique_id=1800000013 instance=ExtResource("8_silla")]
 transform = Transform3D(-1.113865, 0, -0.117072, 0, 1.12, 0, 0.117072, 0, -1.113865, 1.2, 0, 2.4)
 
-[node name="Silla_3" parent="DecoracionMusical" unique_id=1800000011 instance=ExtResource("8_silla")]
+[node name="Silla_3" parent="DecoracionMusical" unique_id=1800000014 instance=ExtResource("8_silla")]
 transform = Transform3D(-1.113865, 0, 0.117072, 0, 1.12, 0, -0.117072, 0, -1.113865, -0.65, 0, 2.35)
 
-[node name="Silla_4" parent="DecoracionMusical" unique_id=1800000012 instance=ExtResource("8_silla")]
+[node name="Silla_4" parent="DecoracionMusical" unique_id=1800000015 instance=ExtResource("8_silla")]
 transform = Transform3D(-1.038446, 0, 0.419559, 0, 1.12, 0, -0.419559, 0, -1.038446, -2.6, 0, 1.95)
 
-[node name="Silla_5" parent="DecoracionMusical" unique_id=1800000013 instance=ExtResource("8_silla")]
+[node name="Silla_5" parent="DecoracionMusical" unique_id=1800000016 instance=ExtResource("8_silla")]
 transform = Transform3D(-1.038446, 0, -0.419559, 0, 1.12, 0, 0.419559, 0, -1.038446, 2.15, 0, 0.4)
 
-[node name="Bongos" parent="DecoracionMusical" unique_id=1800000014 instance=ExtResource("10_bongos")]
+[node name="Bongos" parent="DecoracionMusical" unique_id=1800000017 instance=ExtResource("10_bongos")]
 transform = Transform3D(-1.094077, 0, -0.442036, 0, 1.18, 0, 0.442036, 0, -1.094077, 2.13, 0.526, 0.42)
 
-[node name="Silla_6" parent="DecoracionMusical" unique_id=1800000015 instance=ExtResource("8_silla")]
+[node name="Silla_6" parent="DecoracionMusical" unique_id=1800000018 instance=ExtResource("8_silla")]
 transform = Transform3D(-1.102985, 0, -0.194486, 0, 1.12, 0, 0.194486, 0, -1.102985, 0.55, 0, 0.55)
 
-[node name="Silla_7" parent="DecoracionMusical" unique_id=1800000016 instance=ExtResource("8_silla")]
+[node name="Silla_7" parent="DecoracionMusical" unique_id=1800000019 instance=ExtResource("8_silla")]
 transform = Transform3D(-1.086731, 0, 0.270953, 0, 1.12, 0, -0.270953, 0, -1.086731, -1.15, 0, 0.25)
 
-[node name="Silla_8" parent="DecoracionMusical" unique_id=1800000017 instance=ExtResource("8_silla")]
+[node name="Silla_8" parent="DecoracionMusical" unique_id=1800000020 instance=ExtResource("8_silla")]
 transform = Transform3D(-0.906099, 0, 0.658319, 0, 1.12, 0, -0.658319, 0, -0.906099, -2.85, 0, -0.55)
 
-[node name="Atril_1" parent="DecoracionMusical" unique_id=1800000018 instance=ExtResource("9_atril")]
+[node name="Atril_1" parent="DecoracionMusical" unique_id=1800000021 instance=ExtResource("9_atril")]
 transform = Transform3D(0.998609, 0, 0.324468, 0, 1.05, 0, -0.324468, 0, 0.998609, 3.45, 0, 0.9)
 
-[node name="Atril_2" parent="DecoracionMusical" unique_id=1800000019 instance=ExtResource("9_atril")]
+[node name="Atril_2" parent="DecoracionMusical" unique_id=1800000022 instance=ExtResource("9_atril")]
 transform = Transform3D(0.959223, 0, 0.427073, 0, 1.05, 0, -0.427073, 0, 0.959223, 2.55, 0, -0.55)
 
-[node name="Atril_3" parent="DecoracionMusical" unique_id=1800000020 instance=ExtResource("9_atril")]
+[node name="Atril_3" parent="DecoracionMusical" unique_id=1800000023 instance=ExtResource("9_atril")]
 transform = Transform3D(1.027055, 0, 0.218307, 0, 1.05, 0, -0.218307, 0, 1.027055, 0.8, 0, -0.45)
 
-[node name="Atril_4" parent="DecoracionMusical" unique_id=1800000021 instance=ExtResource("9_atril")]
+[node name="Atril_4" parent="DecoracionMusical" unique_id=1800000024 instance=ExtResource("9_atril")]
 transform = Transform3D(1.018811, 0, -0.254018, 0, 1.05, 0, 0.254018, 0, 1.018811, -0.85, 0, -0.75)
 
-[node name="Atril_5" parent="DecoracionMusical" unique_id=1800000022 instance=ExtResource("9_atril")]
+[node name="Atril_5" parent="DecoracionMusical" unique_id=1800000025 instance=ExtResource("9_atril")]
 transform = Transform3D(0.973543, 0, -0.393337, 0, 1.05, 0, 0.393337, 0, 0.973543, -1.95, 0, 1.15)
 
 [node name="PantallaVideo" type="Node3D" parent="DecoracionMusical" unique_id=1800000050]

@@ -6,6 +6,7 @@ extends Node3D
 const ESCENA_CHIBI = preload("res://escenas/personaje_chibi_3d.tscn")
 const SCRIPT_CHIBI_FULL = preload("res://scripts/PersonajeChibi3D_Full.gd")
 const TOMMY_GUN_GLB = preload("res://assets/models/batim_tommy_gun.glb")
+const PIANO_DESTRUCTIBLE_GLB = preload("res://assets/modelos/bendy/props_cap2/piano_bendy.glb")
 const ESTUDIO_SCRIPT = preload("res://scripts/BendyEstudio3D.gd")
 const SHADER_CHIBI_TINTA = preload("res://shaders/uma_chibi_tinta_parcial.gdshader")
 const SHADER_TINTA = preload("res://shaders/tinta_bendy.gdshader")
@@ -872,23 +873,21 @@ func _avanzar_capitulo(nuevo_cap: int):
 # ==============================================================================
 
 func _asegurar_recursos_instrumentos():
-	if not _audio_melodia_exito:
-		_audio_melodia_exito = INST_HELPER.crear_audio_melodia_exito()
-	if not _audio_golpe_piano:
-		_audio_golpe_piano = INST_HELPER.crear_audio_golpe_piano()
 	if _iconos_instrumentos.is_empty():
 		for inst in INST_HELPER.INSTRUMENTOS:
 			_iconos_instrumentos[inst] = INST_HELPER.crear_textura_icono(inst, 72)
 
-func _reproducir_audio_wav(wav: AudioStreamWAV, vol_db: float = -4.0):
-	if not wav:
-		return
-	var asp := AudioStreamPlayer.new()
-	asp.stream = wav
-	asp.volume_db = vol_db
-	add_child(asp)
-	asp.finished.connect(asp.queue_free)
-	asp.play()
+func _obtener_nodos_instrumentos_cap2() -> Dictionary:
+	var deco := _estudio.find_child("DecoracionMusical", true, false) as Node3D if _estudio else null
+	if not deco:
+		return {}
+	return {
+		"Tambor": deco.get_node_or_null("Bombo") as Node3D,
+		"Contrabajo": deco.get_node_or_null("Contrabajo") as Node3D,
+		"Piano": deco.get_node_or_null("Piano") as Node3D,
+		"Banjo": deco.get_node_or_null("Banjo") as Node3D,
+		"Violín": deco.get_node_or_null("Violin") as Node3D,
+	}
 
 func _asegurar_hojita_atril() -> Dictionary:
 	var deco := _estudio.find_child("DecoracionMusical", true, false) as Node3D if _estudio else null
@@ -997,14 +996,17 @@ func _ejecutar_minijuego_instrumentos_cap2(pid: int):
 		exito = (randf() < 0.55)
 
 	if exito:
-		_reproducir_audio_wav(_audio_melodia_exito, -4.0)
 		_lbl_estado.text = "¡MELODÍA PERFECTA! %s vuelve con 2 objetos extra." % nombre_p
 		if pid != 0 and is_instance_valid(_avatares[pid]):
 			_avatares[pid].establecer_expresion("feliz")
 		var pool := ["INTERRUPTOR", "CASETE", "HACHA", "SOPA"]
 		for _o in range(2):
 			_objetos[pid].append(pool[randi() % pool.size()])
-		await get_tree().create_timer(2.3).timeout
+		if pid == 0:
+			var tw_vista := create_tween().set_trans(Tween.TRANS_SINE)
+			tw_vista.tween_property(_camara, "global_transform", cam_ini_xf, 0.70)
+		var nodos_inst := _obtener_nodos_instrumentos_cap2()
+		await INST_HELPER.reproducir_melodia_banda(self, nodos_inst)
 	else:
 		_lbl_estado.text = "¡SECUENCIA INCORRECTA...!"
 		if pid == 0:
@@ -1023,17 +1025,19 @@ func _ejecutar_minijuego_instrumentos_cap2(pid: int):
 		else:
 			await get_tree().create_timer(1.1).timeout
 
-		# Cae un piano encima del jugador en el escenario
-		var piano := INST_HELPER.crear_piano_3d()
+		# Cae otro piano 3D encima del jugador en el escenario y se rompe en varias partes
+		var piano := PIANO_DESTRUCTIBLE_GLB.instantiate() as Node3D
 		piano.position = Vector3(silla_base.x, silla_base.y + 5.8, silla_base.z)
 		piano.rotation.y = rot_hacia_atril
 		add_child(piano)
 
 		var tw_p := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw_p.tween_property(piano, "position:y", silla_base.y + 0.35, 0.36)
+		tw_p.tween_property(piano, "position:y", silla_base.y + 0.15, 0.36)
 		await tw_p.finished
 
-		_reproducir_audio_wav(_audio_golpe_piano, -2.0)
+		_reproducir_sfx(INST_HELPER.SFX_PIANO_CHOQUE, -1.5)
+		INST_HELPER.reproducir_humo_cartoon(self, silla_asiento)
+		INST_HELPER.explotar_piano_3d(piano, silla_base.y)
 		_efecto_splash_tinta(silla_asiento + Vector3(0, 0.4, 0))
 		_vidas[pid] = maxi(0, _vidas[pid] - 1)
 		_actualizar_tinta_jugador(pid)
@@ -1049,8 +1053,7 @@ func _ejecutar_minijuego_instrumentos_cap2(pid: int):
 			await get_tree().create_timer(0.05).timeout
 		_camara.position = cam_pos_orig
 
-		await get_tree().create_timer(1.15).timeout
-		piano.queue_free()
+		await get_tree().create_timer(1.25).timeout
 
 	if is_instance_valid(_hojita_atril):
 		_hojita_atril.visible = false
@@ -1143,6 +1146,7 @@ func _interfaz_seleccion_instrumentos(secuencia: Array[String]) -> bool:
 		btn.pressed.connect(func():
 			if terminado[0]:
 				return
+			INST_HELPER.reproducir_nota_instrumento(self, inst, randi_range(1, 10), -6.0)
 			entrada.append(inst)
 			var txt := "Progreso:"
 			for k in range(4):
@@ -1573,13 +1577,13 @@ func _efecto_splash_tinta(origen: Vector3):
 		tw.tween_property(gota, "scale", Vector3(0.01, 0.01, 0.01), 0.48).set_delay(0.15)
 	tw.finished.connect(cont.queue_free)
 
-func _reproducir_sfx(ruta: String):
+func _reproducir_sfx(ruta: String, vol_db: float = -5.0):
 	if not ResourceLoader.exists(ruta): return
 	var st := load(ruta) as AudioStream
 	if st:
 		var asp := AudioStreamPlayer.new()
 		asp.stream = st
-		asp.volume_db = -5.0
+		asp.volume_db = vol_db
 		add_child(asp)
 		asp.finished.connect(asp.queue_free)
 		asp.play()

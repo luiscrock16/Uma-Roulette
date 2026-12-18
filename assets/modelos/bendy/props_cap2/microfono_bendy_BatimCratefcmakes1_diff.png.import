@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqmijvwcbc8l7"
-path="res://.godot/imported/microfono_bendy_BatimCratefcmakes1_diff.png-36347e64be5d357894612a43f9020b31.ctex"
+path.s3tc="res://.godot/imported/microfono_bendy_BatimCratefcmakes1_diff.png-36347e64be5d357894612a43f9020b31.s3tc.ctex"
+path.etc2="res://.godot/imported/microfono_bendy_BatimCratefcmakes1_diff.png-36347e64be5d357894612a43f9020b31.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c3c8bbcda989da2e90e90a1ea9c2be35"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/modelos/bendy/props_cap2/microfono_bendy_BatimCratefcmakes1_diff.png"
-dest_files=["res://.godot/imported/microfono_bendy_BatimCratefcmakes1_diff.png-36347e64be5d357894612a43f9020b31.ctex"]
+dest_files=["res://.godot/imported/microfono_bendy_BatimCratefcmakes1_diff.png-36347e64be5d357894612a43f9020b31.s3tc.ctex", "res://.godot/imported/microfono_bendy_BatimCratefcmakes1_diff.png-36347e64be5d357894612a43f9020b31.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
