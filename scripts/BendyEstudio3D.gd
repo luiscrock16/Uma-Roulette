@@ -203,6 +203,7 @@ func _construir_capitulo(cap: int):
 				if ch is Node3D:
 					(ch as Node3D).visible = false
 					wps.append((ch as Node3D).global_position)
+			wps.append(_p1_centro)
 			var tam_box := Vector3(4.5, 1.25, 6.0)
 			if ref_t.mesh is BoxMesh:
 				var bs := (ref_t.mesh as BoxMesh).size
@@ -228,7 +229,7 @@ func _construir_capitulo(cap: int):
 				var p_b := pts_ruta[idx_p + 1]
 				var seg_v := p_b - p_a
 				seg_v.y = 0.0
-				var seg_len := maxf(2.0, seg_v.length() + 4.0)
+				var seg_len := maxf(2.0, seg_v.length() + 3.5)
 				var est := MeshInstance3D.new()
 				var bm_e := BoxMesh.new()
 				bm_e.size = Vector3(maxf(tam_box.x, 5.2), 0.55, seg_len)
@@ -420,10 +421,10 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 			for idx_w in range(wps.size()):
 				var wp := wps[idx_w] as Vector3
 				var destino_wp: Vector3 = wp + Vector3(0, -0.05, 0)
+				tw_path.tween_property(ola, "position", destino_wp, paso_t).set_trans(Tween.TRANS_SINE)
 				if idx_w < estelas.size() and is_instance_valid(estelas[idx_w]):
 					var est_seg := estelas[idx_w] as Node3D
 					tw_path.tween_callback(func(): est_seg.visible = true)
-				tw_path.tween_property(ola, "position", destino_wp, paso_t).set_trans(Tween.TRANS_SINE)
 	tw_llegada.tween_method(func(_t: float):
 		camara.position = pos_cam_orig + Vector3(randf_range(-0.022, 0.022), randf_range(-0.022, 0.022), 0.0)
 	, 0.0, 1.0, dur_ruta)

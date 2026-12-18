@@ -25,6 +25,7 @@ var _contenedor_jugadores: Node3D = null
 var _avatares: Array[Node3D] = []
 var _mats_tinta_jugadores: Array[Array] = [[], [], [], []]
 var _caras_jugadores: Array[Array] = [[], [], [], []]
+var _mat_splash_cache: ShaderMaterial = null
 var _posiciones_asientos: Array[Dictionary] = []
 
 var _capitulo: int = 1
@@ -58,6 +59,7 @@ var _modal_container: PanelContainer = null
 func _ready():
 	randomize()
 	_configurar_entorno()
+	_precalentar_shaders_tinta()
 	_estudio = ESTUDIO_SCRIPT.new()
 	add_child(_estudio)
 	_construir_mesa()
@@ -1026,13 +1028,31 @@ func _actualizar_tinta_jugador(idx: int):
 					sm.set_shader_parameter("progreso_tinta", p)
 			, act, objetivo_prog, 0.45)
 
+func _precalentar_shaders_tinta():
+	_mat_splash_cache = ShaderMaterial.new()
+	_mat_splash_cache.shader = SHADER_TINTA
+	var mat_ch := ShaderMaterial.new()
+	mat_ch.shader = SHADER_CHIBI_TINTA
+	mat_ch.set_shader_parameter("progreso_tinta", 0.25)
+	for m_pre in [_mat_splash_cache, mat_ch]:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.02, 0.02, 0.02)
+		mi.mesh = bm
+		mi.position = Vector3(0, -50.0, 0)
+		mi.material_override = m_pre
+		add_child(mi)
+		get_tree().create_timer(0.5).timeout.connect(mi.queue_free)
+
 func _efecto_splash_tinta(origen: Vector3):
 	var cont := Node3D.new()
 	cont.position = origen
 	add_child(cont)
 
-	var mat_sp := ShaderMaterial.new()
-	mat_sp.shader = SHADER_TINTA
+	if not _mat_splash_cache:
+		_mat_splash_cache = ShaderMaterial.new()
+		_mat_splash_cache.shader = SHADER_TINTA
+	var mat_sp := _mat_splash_cache
 
 	var gm := SphereMesh.new()
 	gm.radius = 0.06
