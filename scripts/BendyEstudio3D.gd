@@ -218,10 +218,36 @@ func _construir_capitulo(cap: int):
 			ola.material_override = mat_ola_pasillo
 			ola.visible = false
 			c.add_child(ola)
+
+			# Segmentos de estela detrás de la ola para que no quede el pasillo vacío al avanzar
+			var estelas: Array[MeshInstance3D] = []
+			var pts_ruta: Array[Vector3] = [ref_t.global_position]
+			pts_ruta.append_array(wps)
+			for idx_p in range(pts_ruta.size() - 1):
+				var p_a := pts_ruta[idx_p]
+				var p_b := pts_ruta[idx_p + 1]
+				var seg_v := p_b - p_a
+				seg_v.y = 0.0
+				var seg_len := maxf(2.0, seg_v.length() + 4.0)
+				var est := MeshInstance3D.new()
+				var bm_e := BoxMesh.new()
+				bm_e.size = Vector3(maxf(tam_box.x, 5.2), 0.55, seg_len)
+				bm_e.subdivide_width = 10
+				bm_e.subdivide_depth = 12
+				est.mesh = bm_e
+				est.position = (p_a + p_b) * 0.5 + Vector3(0, -0.35, 0)
+				if seg_v.length() > 0.05:
+					est.rotation.y = atan2(seg_v.x, seg_v.z)
+				est.material_override = mat_tinta_anim
+				est.visible = false
+				c.add_child(est)
+				estelas.append(est)
+
 			_olas_tinta_cap1.append({
 				"nodo": ola,
 				"inicio": ref_t.global_position,
 				"waypoints": wps,
+				"estelas": estelas,
 			})
 
 		var mat_inm := StandardMaterial3D.new()
@@ -348,6 +374,9 @@ func activar_capitulo(cap: int):
 			if is_instance_valid(ola):
 				ola.position = (d_ola.get("inicio", _p1_centro) as Vector3) + Vector3(0, -1.5, 0)
 				ola.visible = false
+			for est in d_ola.get("estelas", []):
+				if is_instance_valid(est):
+					(est as Node3D).visible = false
 		if is_instance_valid(_pozo_inmersion_cap1):
 			_pozo_inmersion_cap1.visible = false
 	elif cap == 2 and is_instance_valid(_puerta_cap2):
@@ -382,13 +411,18 @@ func transicion_cap1_a_2(camara: Camera3D, mesa: Node3D, avatares: Array, fade_r
 			continue
 		var ini: Vector3 = d_ola.get("inicio", _p1_centro)
 		var wps: Array = d_ola.get("waypoints", [])
+		var estelas: Array = d_ola.get("estelas", [])
 		ola.position = ini + Vector3(0, -0.05, 0)
 		ola.visible = true
 		if not wps.is_empty():
 			var tw_path := create_tween()
 			var paso_t := dur_ruta / float(wps.size())
-			for wp in wps:
-				var destino_wp: Vector3 = (wp as Vector3) + Vector3(0, -0.05, 0)
+			for idx_w in range(wps.size()):
+				var wp := wps[idx_w] as Vector3
+				var destino_wp: Vector3 = wp + Vector3(0, -0.05, 0)
+				if idx_w < estelas.size() and is_instance_valid(estelas[idx_w]):
+					var est_seg := estelas[idx_w] as Node3D
+					tw_path.tween_callback(func(): est_seg.visible = true)
 				tw_path.tween_property(ola, "position", destino_wp, paso_t).set_trans(Tween.TRANS_SINE)
 	tw_llegada.tween_method(func(_t: float):
 		camara.position = pos_cam_orig + Vector3(randf_range(-0.022, 0.022), randf_range(-0.022, 0.022), 0.0)

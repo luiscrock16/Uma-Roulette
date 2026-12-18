@@ -956,8 +956,8 @@ func _aplicar_shader_tinta_avatar(idx: int, av: Node3D, base_y: float):
 				nuevo.set_shader_parameter("chibi_base_y", min_y)
 				nuevo.set_shader_parameter("chibi_altura", alt)
 				nuevo.set_shader_parameter("progreso_tinta", 0.0)
-				mi.set_surface_override_material(s, nuevo)
-				_mats_tinta_jugadores[idx].append(nuevo)
+				mi.set_surface_override_material(s, null)
+				_mats_tinta_jugadores[idx].append({"mi": mi, "s": s, "tinta": nuevo, "orig": sm_orig})
 			elif mat is StandardMaterial3D:
 				var st := mat as StandardMaterial3D
 				var tex_p := st.albedo_texture.resource_path.to_lower() if st.albedo_texture else ""
@@ -973,25 +973,30 @@ func _aplicar_shader_tinta_avatar(idx: int, av: Node3D, base_y: float):
 				nuevo.set_shader_parameter("chibi_base_y", min_y)
 				nuevo.set_shader_parameter("chibi_altura", alt)
 				nuevo.set_shader_parameter("progreso_tinta", 0.0)
-				mi.set_surface_override_material(s, nuevo)
-				_mats_tinta_jugadores[idx].append(nuevo)
+				_mats_tinta_jugadores[idx].append({"mi": mi, "s": s, "tinta": nuevo, "orig": st})
 
 func _actualizar_tinta_jugador(idx: int):
 	if idx < 0 or idx >= _mats_tinta_jugadores.size():
 		return
 	var v := clampi(_vidas[idx], 0, 6)
-	var objetivo_prog := clampf(float(6 - v) / 6.0, 0.0, 1.0)
-	if v == 1:
-		objetivo_prog = 0.80
-	elif v == 0:
-		objetivo_prog = 1.0
+	var objetivo_prog := 0.0
+	if _capitulo == 5:
+		objetivo_prog = clampf(float(6 - v) / 6.0, 0.0, 1.0)
+		if v == 1:
+			objetivo_prog = 0.80
+		elif v == 0:
+			objetivo_prog = 1.0
+	else:
+		# Cap 1 a 4: solo manchas parciales tipo splash sin cubrir totalmente al personaje
+		objetivo_prog = clampf(float(6 - v) * 0.09, 0.0, 0.52)
+
 	for c_item in _caras_jugadores[idx]:
 		if c_item is Dictionary:
 			var mi := c_item["mi"] as MeshInstance3D
 			var s := int(c_item["s"])
 			var orig := c_item["orig"] as Material
 			if is_instance_valid(mi):
-				if v == 0:
+				if _capitulo == 5 and v == 0:
 					var mat_neg := StandardMaterial3D.new()
 					mat_neg.albedo_color = Color(0.012, 0.010, 0.012)
 					mat_neg.roughness = 0.04
@@ -999,9 +1004,21 @@ func _actualizar_tinta_jugador(idx: int):
 					mi.set_surface_override_material(s, mat_neg)
 				else:
 					mi.set_surface_override_material(s, orig)
-	for m in _mats_tinta_jugadores[idx]:
-		if is_instance_valid(m):
-			var sm := m as ShaderMaterial
+
+	for item in _mats_tinta_jugadores[idx]:
+		if not (item is Dictionary):
+			continue
+		var mi := item["mi"] as MeshInstance3D
+		var s := int(item["s"])
+		var sm := item["tinta"] as ShaderMaterial
+		var orig := item["orig"] as Material
+		if not is_instance_valid(mi) or not is_instance_valid(sm):
+			continue
+		if objetivo_prog <= 0.002:
+			sm.set_shader_parameter("progreso_tinta", 0.0)
+			mi.set_surface_override_material(s, orig)
+		else:
+			mi.set_surface_override_material(s, sm)
 			var act: float = float(sm.get_shader_parameter("progreso_tinta"))
 			var tw := create_tween()
 			tw.tween_method(func(p: float):

@@ -1,24 +1,25 @@
 shader_type spatial;
-render_mode cull_back, specular_schlick_ggx;
+render_mode cull_disabled, specular_schlick_ggx;
 
-// Combinación de Tinta Bendy (Musgrave + Bump) + Water Shader 2.0 (dos capas de ondas opuestas + Fresnel + olas en vértice)
-uniform vec4 color_tinta : source_color = vec4(0.012, 0.010, 0.012, 1.0);
-uniform vec4 color_brillo_borde : source_color = vec4(0.36, 0.24, 0.08, 1.0);
-uniform float rugosidad : hint_range(0.0, 0.6) = 0.025;
+// Shader de Tinta + Agua sin grietas en mallas Box/Plane y con vetas/partículas más claras para distinguir las olas
+uniform vec4 color_tinta : source_color = vec4(0.014, 0.011, 0.013, 1.0);
+uniform vec4 color_espuma_tinta : source_color = vec4(0.28, 0.19, 0.08, 1.0);
+uniform vec4 color_brillo_borde : source_color = vec4(0.42, 0.28, 0.10, 1.0);
+uniform float rugosidad : hint_range(0.0, 0.6) = 0.03;
 uniform float especular : hint_range(0.0, 1.0) = 0.95;
 uniform float metalico : hint_range(0.0, 1.0) = 0.16;
 
 // Ondas duales estilo Water Shader 2.0
 uniform float escala_ruido : hint_range(0.2, 12.0) = 2.0;
-uniform float fuerza_bump : hint_range(0.0, 1.5) = 0.60;
-uniform vec3 direccion_ola_1 = vec3(0.22, -0.18, 0.15);
-uniform vec3 direccion_ola_2 = vec3(-0.16, -0.12, 0.24);
-uniform float velocidad_flujo_agua : hint_range(0.0, 3.0) = 1.0;
+uniform float fuerza_bump : hint_range(0.0, 1.5) = 0.65;
+uniform vec3 direccion_ola_1 = vec3(0.24, -0.18, 0.16);
+uniform vec3 direccion_ola_2 = vec3(-0.18, -0.12, 0.26);
+uniform float velocidad_flujo_agua : hint_range(0.0, 3.0) = 1.1;
 
-// Olas 3D en vértices (para el mar de tinta y las olas de los pasillos)
-uniform float desplazamiento_vertice : hint_range(0.0, 0.5) = 0.05;
-uniform float frecuencia_ola : hint_range(0.2, 8.0) = 1.8;
-uniform float intensidad_rim : hint_range(0.0, 1.5) = 0.48;
+// Olas 3D solo en Y superior para no abrir grietas en las esquinas de los cubos
+uniform float desplazamiento_vertice : hint_range(0.0, 0.6) = 0.06;
+uniform float frecuencia_ola : hint_range(0.2, 8.0) = 1.9;
+uniform float intensidad_rim : hint_range(0.0, 1.5) = 0.55;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -73,9 +74,11 @@ float altura_dual(vec3 wp, float t) {
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (desplazamiento_vertice > 0.0001) {
-		float wave_sin = sin(wp.x * frecuencia_ola + TIME * 2.4) * cos(wp.z * frecuencia_ola * 0.85 - TIME * 1.9);
+		float wave_sin = sin(wp.x * frecuencia_ola + TIME * 2.6) * cos(wp.z * frecuencia_ola * 0.85 - TIME * 2.1);
 		float h = altura_dual(wp, TIME);
-		VERTEX += NORMAL * (((h - 0.5) * 1.4 + wave_sin * 0.55) * desplazamiento_vertice);
+		// Desplazar únicamente en +Y (y solo en la mitad superior si es un BoxMesh) para no abrir huecos en las caras laterales
+		float peso_top = smoothstep(-0.15, 0.25, VERTEX.y);
+		VERTEX.y += (((h - 0.45) * 1.4 + wave_sin * 0.55) * desplazamiento_vertice) * peso_top;
 		wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	}
 	v_world_pos = wp;
@@ -83,7 +86,6 @@ void vertex() {
 }
 
 void fragment() {
-	// Doble capa de ondas en direcciones opuestas (Water Shader 2.0) + Musgrave
 	float h0 = altura_dual(v_world_pos, TIME);
 	float eps = 0.035;
 	float hx = altura_dual(v_world_pos + vec3(eps, 0.0, 0.0), TIME);
@@ -96,13 +98,19 @@ void fragment() {
 	vec3 n_pert = normalize(n_world - grad_tang * fuerza_bump);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_pert, 0.0)).xyz);
 
-	// Fresnel líquido + reflejo especular tipo agua oscura/tinta
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.4);
-	ALBEDO = mix(color_tinta.rgb, color_brillo_borde.rgb * 0.42, fresnel * intensidad_rim * 0.55);
-	ROUGHNESS = clamp(rugosidad + (1.0 - h0) * 0.025, 0.01, 1.0);
+	// Trozos/partículas y vetas sepia más claras entre medio de la tinta para distinguir las olas
+	float motas = musgrave_fbm(v_world_pos * (escala_ruido * 2.6) + direccion_ola_1 * TIME * 1.5);
+	float vetas = smoothstep(0.56, 0.78, h0 * 0.6 + motas * 0.5);
+	float particulas = smoothstep(0.74, 0.88, motas);
+
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.2);
+	vec3 base_col = mix(color_tinta.rgb, color_espuma_tinta.rgb, vetas * 0.55 + particulas * 0.45);
+	ALBEDO = mix(base_col, color_brillo_borde.rgb * 0.6, fresnel * intensidad_rim * 0.55);
+
+	ROUGHNESS = clamp(rugosidad + (1.0 - h0) * 0.03, 0.01, 1.0);
 	SPECULAR = especular;
 	METALLIC = metalico;
 	CLEARCOAT = 0.85;
 	CLEARCOAT_ROUGHNESS = 0.03;
-	EMISSION = color_brillo_borde.rgb * fresnel * intensidad_rim * 0.22;
+	EMISSION = color_brillo_borde.rgb * (fresnel * intensidad_rim * 0.22 + particulas * 0.10);
 }
