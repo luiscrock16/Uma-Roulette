@@ -266,9 +266,15 @@ func _actualizar_iluminacion_capitulo(cap: int):
 
 func _construir_tablas_vidas_3d():
 	_tablas_vidas.clear()
+	for t in _tablas_nodos:
+		if is_instance_valid(t):
+			if t.get_parent():
+				t.get_parent().remove_child(t)
+			t.queue_free()
 	_tablas_nodos.clear()
 	for n in get_children():
 		if n.name.begins_with("TablaVidas_"):
+			remove_child(n)
 			n.queue_free()
 	var mostrar_mesa: bool = _estudio.debe_mostrar_mesa(_capitulo)
 	var pos_arma: Vector3 = _estudio.obtener_posicion_arma(_capitulo)
@@ -1002,6 +1008,12 @@ func _ejecutar_minijuego_instrumentos_cap2(pid: int):
 	else:
 		_lbl_estado.text = "¡SECUENCIA INCORRECTA...!"
 		if pid == 0:
+			if is_instance_valid(_avatares[0]):
+				_avatares[0].position = silla_asiento
+				_avatares[0].modelo_raiz.rotation.y = rot_hacia_atril
+				_avatares[0].establecer_sentado(true)
+				_avatares[0].establecer_expresion("impacto")
+				_avatares[0].visible = true
 			var tw_retro := create_tween().set_trans(Tween.TRANS_SINE)
 			var ojo_retro := silla_base + Vector3(-1.35, 1.55, -2.35)
 			var xf_retro := Transform3D(Basis.looking_at((silla_asiento - ojo_retro).normalized(), Vector3.UP), ojo_retro)
@@ -1026,7 +1038,7 @@ func _ejecutar_minijuego_instrumentos_cap2(pid: int):
 		_vidas[pid] = maxi(0, _vidas[pid] - 1)
 		_actualizar_tinta_jugador(pid)
 		_actualizar_tablas_vidas_3d()
-		if pid != 0 and is_instance_valid(_avatares[pid]):
+		if is_instance_valid(_avatares[pid]):
 			_avatares[pid].establecer_expresion("impacto")
 		_lbl_estado.text = "¡CRASH! Un piano cayó sobre %s (-1 vida)." % nombre_p
 
@@ -1058,8 +1070,11 @@ func _ejecutar_minijuego_instrumentos_cap2(pid: int):
 	tw_vuelta.tween_property(_camara, "global_transform", cam_ini_xf, 0.80)
 	await tw_vuelta.finished
 
-	if pid != 0 and is_instance_valid(_avatares[pid]) and _vidas[pid] > 0:
+	if is_instance_valid(_avatares[pid]) and _vidas[pid] > 0:
 		_avatares[pid].establecer_expresion("neutral")
+	if pid == 0 and is_instance_valid(_avatares[0]):
+		_avatares[0].visible = false
+		_avatares[0].position = _posiciones_asientos[0]["pos"]
 
 	_colocar_camara_asiento_0()
 	_turnos_cap2 += 1
