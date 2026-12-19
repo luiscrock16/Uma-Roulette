@@ -50,6 +50,9 @@ var _multiplicador_dano: int = 1
 var _danos_cap1: int = 0
 var _turnos_cap2: int = 0
 var _forzar_escenario_cap2: bool = false
+var _en_mision_cap3: bool = false
+var _mision_cap3_tipo: int = 0
+var _mision_cap3_completada: bool = false
 var _palancas_cap4: int = 0
 var _fallos_bendy_cap5: int = 0
 var _esperando: bool = false
@@ -72,6 +75,7 @@ var _botones_rival: Array[Button] = []
 var _modal_container: PanelContainer = null
 var _panel_instrumentos: PanelContainer = null
 var _btn_test_escenario: Button = null
+var _btn_test_mision_cap3: Button = null
 
 func _ready():
 	randomize()
@@ -472,6 +476,14 @@ func _construir_hud():
 			_ejecutar_minijuego_instrumentos_cap2(_turno_actual)
 	)
 	vb_jump.add_child(_btn_test_escenario)
+	_btn_test_mision_cap3 = Button.new()
+	_btn_test_mision_cap3.text = "Probar Misión Cap 3"
+	_btn_test_mision_cap3.visible = false
+	_btn_test_mision_cap3.pressed.connect(func():
+		if _capitulo == 3 and not _esperando and not _en_mision_cap3 and not _partida_terminada:
+			await _ejecutar_misiones_alice_cap3()
+	)
+	vb_jump.add_child(_btn_test_mision_cap3)
 
 	# Barra de objetos y acciones abajo
 	var bot := VBoxContainer.new()
@@ -597,6 +609,10 @@ func _saltar_a_capitulo(cap: int):
 	elif cap == 3:
 		for i in range(4):
 			if _vidas[i] > 4: _vidas[i] = 4
+		_objetos = [[], [], [], []]
+		_cargar_ronda_balas()
+		await _ejecutar_misiones_alice_cap3()
+		return
 	elif cap == 4:
 		_palancas_cap4 = 0
 		_estudio.actualizar_palancas_cap4(0)
@@ -659,6 +675,8 @@ func _actualizar_ui_estado():
 	_actualizar_hud_objetos()
 	if is_instance_valid(_btn_test_escenario):
 		_btn_test_escenario.visible = (_capitulo == 2)
+	if is_instance_valid(_btn_test_mision_cap3):
+		_btn_test_mision_cap3.visible = (_capitulo == 3)
 
 func _preparar_turno():
 	if _partida_terminada:
@@ -1218,95 +1236,95 @@ func _minijuego_casete_musica() -> bool:
 	return terminado[1]
 
 func _ejecutar_misiones_alice_cap3():
-	for c in _modal_container.get_children(): c.queue_free()
+	var elevador := _estudio.call("obtener_elevador_cap3") as Node3D if _estudio and _estudio.has_method("obtener_elevador_cap3") else null
+	if not is_instance_valid(elevador):
+		return
+
+	_esperando = true
+	_en_mision_cap3 = true
+	_mision_cap3_completada = false
+	_set_botones_habilitados(false)
+	_hb_objetos.visible = false
+	_hb_acciones.visible = false
+
 	var mision := randi_range(1, 4)
-	var vb := VBoxContainer.new()
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	_modal_container.add_child(vb)
+	_mision_cap3_tipo = mision
+	var requiere_parada := (mision == 1 or mision == 4)
 
-	var lbl := Label.new()
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(lbl)
-	_modal_container.visible = true
+	# Mirar hacia la puerta de reja (-Z) del ascensor para ver las paradas y el entorno 3D
+	var ojo0: Vector3 = _posiciones_asientos[0]["pos"] + Vector3(0.0, 0.82, 0.0)
+	var centro_cab: Vector3 = elevador.get("centro_cabina")
+	var blanco_puerta := centro_cab + Vector3(0.0, 1.15, -3.2)
+	var xf_mision := Transform3D(Basis.looking_at((blanco_puerta - ojo0).normalized(), Vector3.UP), ojo0)
+	var tw_cam := create_tween().set_trans(Tween.TRANS_SINE)
+	tw_cam.tween_property(_camara, "global_transform", xf_mision, 0.65)
+	await tw_cam.finished
+	_yaw_base = _camara.rotation.y
+	_yaw_offset = 0.0
 
-	var completada := [false]
-	if mision == 1:
-		lbl.text = "ALICE ANGEL - MISIÓN 1: ¡Recoge las 5 tuercas rápido!"
-		var hb := HBoxContainer.new()
-		hb.alignment = BoxContainer.ALIGNMENT_CENTER
-		vb.add_child(hb)
-		var rest := [5]
-		for i in range(5):
-			var b := Button.new()
-			b.text = "Tuerca"
-			b.pressed.connect(func():
-				b.disabled = true
-				rest[0] -= 1
-				if rest[0] <= 0: completada[0] = true
-			)
-			hb.add_child(b)
-	elif mision == 2:
-		lbl.text = "ALICE ANGEL - MISIÓN 2: ¡Nivela la válvula de energía al centro (45..55)!"
-		var sl := HSlider.new()
-		sl.min_value = 0
-		sl.max_value = 100
-		sl.value = 10
-		vb.add_child(sl)
-		var btn_ok := Button.new()
-		btn_ok.text = "Fijar Válvula"
-		btn_ok.pressed.connect(func():
-			if sl.value >= 42.0 and sl.value <= 58.0:
-				completada[0] = true
-		)
-		vb.add_child(btn_ok)
-	elif mision == 3:
-		lbl.text = "ALICE ANGEL - MISIÓN 3: ¡Extrae tinta con la jeringa (6 clics)!"
-		var rest_j := [6]
-		var btn_j := Button.new()
-		btn_j.text = "Extraer Tinta (6)"
-		btn_j.pressed.connect(func():
-			rest_j[0] -= 1
-			btn_j.text = "Extraer Tinta (%d)" % rest_j[0]
-			if rest_j[0] <= 0: completada[0] = true
-		)
-		vb.add_child(btn_j)
-	else:
-		lbl.text = "ALICE ANGEL - MISIÓN 4 (DOBLE RIESGO): ¡Rompe los 4 cartones de Bendy!"
-		var hb_c := HBoxContainer.new()
-		hb_c.alignment = BoxContainer.ALIGNMENT_CENTER
-		vb.add_child(hb_c)
-		var rest_c := [4]
-		for i in range(4):
-			var bc := Button.new()
-			bc.text = "Cartón"
-			bc.pressed.connect(func():
-				bc.disabled = true
-				rest_c[0] -= 1
-				if rest_c[0] <= 0: completada[0] = true
-			)
-			hb_c.add_child(bc)
+	if requiere_parada:
+		_lbl_estado.text = "ALICE ANGEL: Deteniendo el elevador en el piso..."
+		await elevador.call("detener_en_piso")
 
-	var t := 0.0
-	while t < 6.5 and not completada[0]:
+	elevador.call("preparar_mision_entorno", mision)
+	var descripciones := {
+		1: "MISIÓN 1 (PARADA): ¡Haz clic en las 5 tuercas 3D en el elevador y el pasillo!",
+		2: "MISIÓN 2 (BAJANDO): ¡Haz clic en la válvula 3D derecha para nivelar la aguja!",
+		3: "MISIÓN 3 (BAJANDO): ¡Haz clic en las 5 manchas de tinta para extraerlas!",
+		4: "MISIÓN 4 (DOBLE RIESGO - PARADA): ¡Haz clic en los 4 cartones de Bendy!",
+	}
+	var texto_base: String = str(descripciones.get(mision, ""))
+
+	var t_rest := 11.0
+	var tiempo_estable_valvula := 0.0
+	while t_rest > 0.0 and not _mision_cap3_completada:
 		await get_tree().process_frame
-		t += get_process_delta_time()
+		var dt := get_process_delta_time()
+		t_rest -= dt
+		if mision == 2:
+			var en_zona: bool = bool(elevador.call("actualizar_valvula", dt))
+			if en_zona:
+				tiempo_estable_valvula += dt
+				if tiempo_estable_valvula >= 0.90:
+					_mision_cap3_completada = true
+			else:
+				tiempo_estable_valvula = maxf(0.0, tiempo_estable_valvula - dt * 0.5)
+		_lbl_estado.text = "%s (%.1fs)" % [texto_base, maxf(0.0, t_rest)]
 
-	_modal_container.visible = false
-	var pool := ["INTERRUPTOR", "CASETE", "HACHA", "SOPA"]
-	if completada[0]:
+	_en_mision_cap3 = false
+	elevador.call("limpiar_mision")
+	if requiere_parada:
+		_lbl_estado.text = "Reanudando descenso del elevador..."
+		await elevador.call("reanudar_descenso")
+
+	_hb_objetos.visible = true
+	_hb_acciones.visible = true
+
+	# En Cap 3 los objetos son simplemente objetos directos (sin minijuegos extra de mesa)
+	var pool := ["INTERRUPTOR", "HACHA", "SOPA"]
+	if _mision_cap3_completada:
 		var cant := 2 if mision == 4 else 1
 		for _i in range(cant):
 			_objetos[0].append(pool[randi() % pool.size()])
 		_lbl_estado.text = "¡Misión completada! Recibes %d objeto(s)." % cant
+	else:
+		_lbl_estado.text = "Se acabó el tiempo de Alice..."
+
 	var prob_bendy := 0.50 if mision == 4 else 0.30
 	if randf() < prob_bendy:
 		_vidas[0] = maxi(1, _vidas[0] - 1)
-		_lbl_estado.text += " ¡Bendy apareció y te robó 1 vida!"
-	# Bots también reciben objetos de sus misiones
+		_actualizar_tinta_jugador(0)
+		_lbl_estado.text += " ¡Bendy apareció en el elevador (-1 vida)!"
+
+	# Bots también obtienen objetos simples de sus misiones
 	for b_idx in range(1, 4):
 		if _vidas[b_idx] > 0:
 			_objetos[b_idx].append(pool[randi() % pool.size()])
+
+	_colocar_camara_asiento_0()
+	_esperando = false
 	_actualizar_ui_estado()
+	_set_botones_habilitados(_turno_actual == 0)
 
 func _evento_bendy_te_sonrie():
 	for c in _modal_container.get_children(): c.queue_free()
@@ -1591,7 +1609,15 @@ func _reproducir_sfx(ruta: String, vol_db: float = -5.0):
 func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
 		_iniciar_partida(false)
-	elif event is InputEventMouseMotion and not _esperando:
+	elif _en_mision_cap3 and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var elev := _estudio.call("obtener_elevador_cap3") as Node3D if _estudio and _estudio.has_method("obtener_elevador_cap3") else null
+		if is_instance_valid(elev):
+			var res: Dictionary = elev.call("intentar_clic_3d", _camara, event.position)
+			if bool(res.get("hit", false)):
+				_reproducir_sfx("res://assets/sfx/presion_acoplar.ogg", -6.0)
+				if bool(res.get("completada", false)) and _mision_cap3_tipo != 2:
+					_mision_cap3_completada = true
+	elif event is InputEventMouseMotion and (not _esperando or _en_mision_cap3):
 		_yaw_offset = clampf(_yaw_offset - event.relative.x * 0.0045, -1.35, 1.35)
-		var pitch := -0.16 if _capitulo == 2 else -0.30
+		var pitch := -0.16 if _capitulo == 2 else (-0.22 if _en_mision_cap3 else -0.30)
 		_camara.rotation = Vector3(pitch, _yaw_base + _yaw_offset, 0.0)

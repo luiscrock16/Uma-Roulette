@@ -12,6 +12,7 @@ const ESCENAS_CAPS := {
 	5: "res://escenas/bendy_cap5.tscn",
 }
 const SHADER_TINTA_CAP1 = preload("res://shaders/tinta_bendy.gdshader")
+const ELEVADOR_CAP3_SCRIPT = preload("res://scripts/BendyElevadorCap3.gd")
 
 const PAL_MADERA := Color(0.32, 0.21, 0.09)
 const PAL_OSCURO := Color(0.14, 0.09, 0.05)
@@ -28,6 +29,7 @@ var _p1_centro: Vector3 = Vector3.ZERO
 var _puerta_cap2: Node3D = null
 var _pozo_cap3: Node3D = null
 var _elevador_cabina_cap3: Node3D = null
+var _elevador_ctrl_cap3: Node3D = null
 var _palancas_cap4: Array[Node3D] = []
 var _carrito_cap4: Node3D = null
 var _beast_bendy_cap5: Node3D = null
@@ -283,11 +285,11 @@ func _construir_capitulo(cap: int):
 			_pozo_cap3.position = p3
 			c.add_child(_pozo_cap3)
 		_pozo_base_y = _pozo_cap3.position.y
-		for y_anillo in [-3.0, 0.0, 3.0, 6.0]:
-			_caja(_pozo_cap3, Vector3(11.0, 0.25, 0.30), Vector3(0, y_anillo, -5.4), _mat_madera)
-			_caja(_pozo_cap3, Vector3(11.0, 0.25, 0.30), Vector3(0, y_anillo, 5.4), _mat_madera)
-			_caja(_pozo_cap3, Vector3(0.30, 0.25, 11.0), Vector3(-5.4, y_anillo, 0), _mat_madera)
-			_caja(_pozo_cap3, Vector3(0.30, 0.25, 11.0), Vector3(5.4, y_anillo, 0), _mat_madera)
+		_elevador_ctrl_cap3 = Node3D.new()
+		_elevador_ctrl_cap3.name = "ControladorElevadorCap3"
+		_elevador_ctrl_cap3.set_script(ELEVADOR_CAP3_SCRIPT)
+		c.add_child(_elevador_ctrl_cap3)
+		_elevador_ctrl_cap3.configurar(p3, _pozo_cap3)
 	elif cap == 4:
 		var p4 := obtener_transform_pack(4).origin
 		# 4 Palancas físicas de Bendy Land frente a la mesa
@@ -351,13 +353,11 @@ func debe_mostrar_mesa(cap: int) -> bool:
 		return bool(nodo_ed.get("mostrar_mesa"))
 	return cap != 5
 
-func _process(delta: float):
-	# Bucle continuo del pozo en Cap 3 simulando que el ascensor baja constantemente
-	if _cap_activo == 3 and _elevador_bajando and is_instance_valid(_pozo_cap3):
-		_elevador_offset += delta * 2.6
-		if _elevador_offset >= 6.0:
-			_elevador_offset -= 6.0
-		_pozo_cap3.position.y = _pozo_base_y + _elevador_offset - 3.0
+func obtener_elevador_cap3() -> Node3D:
+	return _elevador_ctrl_cap3
+
+func _process(_delta: float):
+	pass
 
 func activar_capitulo(cap: int):
 	_cap_activo = cap
@@ -390,6 +390,10 @@ func activar_capitulo(cap: int):
 		if is_instance_valid(_elevador_cabina_cap3):
 			_elevador_cabina_cap3.position = Vector3.ZERO
 			_elevador_cabina_cap3.rotation = Vector3.ZERO
+		if is_instance_valid(_elevador_ctrl_cap3):
+			_elevador_ctrl_cap3.set("bajando", true)
+			_elevador_ctrl_cap3.set("velocidad_objetivo", 3.2)
+			_elevador_ctrl_cap3.call("limpiar_mision")
 	elif cap == 4:
 		actualizar_palancas_cap4(0)
 		if is_instance_valid(_carrito_cap4):
